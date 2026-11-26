@@ -29,4 +29,5 @@ The full plan is in `PLAN.md`. Read it before doing anything.
 
 ## Progress
 
-- [ ] Phase 1 – Setup (folder skeleton already created; next: `uv init`, Git, GitHub)
+- [x] Phase 1 – Setup: uv project (Python 3.11 from `E:\uv\python`), smoke tests, private repo https://github.com/Mohamed-Aljunaid/invoiceflow
+- [ ] Phase 2 – Schema and data (next: Step 2.1, invoice schema)

@@ -6,7 +6,8 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 
 ## Status
 
-Phase 1 – Setup: uv project (Python 3.11), folder skeleton, smoke tests.
+- [x] Phase 1 – Setup: uv project (Python 3.11), folder skeleton, smoke tests.
+- [ ] Phase 2 – Schema and data
 
 ## Results
 
