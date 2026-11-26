@@ -17,10 +17,10 @@ Usage: uv run python -m eval.sroie <samples.json> <output dir>
 import json
 import re
 import sys
-from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from extract.normalize import parse_date
 from schema import Invoice
 
 SCORED_FIELDS = ["supplier.name", "supplier.address", "invoice_date", "total"]
@@ -29,25 +29,6 @@ SCORED_FIELDS = ["supplier.name", "supplier.address", "invoice_date", "total"]
 CORRECTIONS = {
     "X51005433522": {"total": "8.20"},  # label empty; receipt prints Nett Total $8.20
 }
-
-# Tried in order; the first one that gives a real date wins.
-_DATE_FORMATS = [
-    "%d/%m/%Y", "%d/%m/%y", "%m/%d/%Y",
-    "%d-%m-%Y", "%d-%m-%y", "%d.%m.%y", "%Y-%m-%d", "%Y/%m/%d",
-    "%d %b %Y", "%d %b %y", "%d-%b-%Y", "%d/%b/%Y", "%b %d, %Y",
-    "%Y%m%d", "%d%m%Y",
-]
-
-
-def parse_date(text: str) -> date:
-    """Parse a printed SROIE date such as '25/12/2018', '05 MAY 18' or '20180428'."""
-    t = text.strip().strip("()")
-    for fmt in _DATE_FORMATS:
-        try:
-            return datetime.strptime(t, fmt).date()
-        except ValueError:
-            continue
-    raise ValueError(f"unknown date format {text!r}")
 
 
 def parse_total(text: str) -> Decimal | None:

@@ -53,10 +53,19 @@ def test_prompt_includes_field_definitions():
 
 
 def test_unparseable_answer_raises_with_raw_answer():
-    bad = _answer(total="1.234,50")  # normalisation comes in step 3.4
+    bad = _answer(total="see attached")
     with pytest.raises(ExtractionError) as e:
         extract([b"p"], provider=FakeProvider(bad))
-    assert e.value.raw["total"] == "1.234,50"
+    assert e.value.raw["total"] == "see attached"
+
+
+def test_messy_answer_is_normalised():
+    messy = _answer(total="1.234,50 €", currency="€", invoice_date="05/03/2024", discount="-10.00")
+    inv = extract([b"p"], provider=FakeProvider(messy))
+    assert inv.total == Decimal("1234.50")
+    assert inv.currency == "EUR"
+    assert inv.invoice_date == date(2024, 3, 5)
+    assert inv.discount == Decimal("10.00")
 
 
 def test_no_pages_is_an_error():

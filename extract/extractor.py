@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
+from extract.normalize import normalize
 from llm import LLMProvider, get_provider
 from schema import Invoice
 
@@ -67,6 +68,6 @@ def extract(pages: list[bytes], provider: LLMProvider | None = None) -> Invoice:
         raise ValueError("no pages to extract from")
     raw = (provider or get_provider()).generate_json(PROMPT, pages, llm_schema())
     try:
-        return Invoice.model_validate(raw)
+        return Invoice.model_validate(normalize(raw))
     except ValidationError as e:
         raise ExtractionError(f"answer does not fit the schema: {e}", raw) from e
