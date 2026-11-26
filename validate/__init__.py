@@ -1,1 +1,5 @@
-"""Rule checks: sums, totals, dates, required fields."""
+"""Validation: rule checks on extracted invoices."""
+
+from validate.rules import Issue, validate
+
+__all__ = ["Issue", "validate"]
