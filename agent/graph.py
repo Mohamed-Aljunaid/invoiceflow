@@ -8,6 +8,7 @@ never replaces a better earlier answer.
 """
 
 import json
+from enum import Enum
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -28,6 +29,16 @@ Look at the document again and return the corrected JSON. Re-read the values nam
 carefully, digit by digit. Keep values you are sure of. If the printed document itself
 really does not add up, return the values exactly as printed: never change a number just
 to make the checks pass."""
+
+
+class Status(str, Enum):
+    APPROVED = "approved"  # every check passed: no human needed
+    NEEDS_REVIEW = "needs_review"  # checks still fail after retries, or nothing could be parsed
+
+
+def status_for(invoice: Invoice | None, issues: list[Issue]) -> Status:
+    """Approved only when there is an invoice and no check failed."""
+    return Status.APPROVED if invoice is not None and not issues else Status.NEEDS_REVIEW
 
 
 class Attempt(TypedDict):
@@ -87,7 +98,16 @@ def best_attempt(attempts: list[Attempt]) -> Attempt:
 
 
 def run_agent(pages: list[bytes], provider: LLMProvider | None = None, max_retries: int | None = None) -> dict:
-    """Run the graph on one document. Returns the best attempt and how many attempts were made."""
+    """Run the graph on one document.
+
+    Returns the best invoice, its remaining issues, the number of attempts and the status
+    (approved, or needs_review with the issues explaining why).
+    """
     state = build_graph(provider, max_retries).invoke({"pages": pages, "attempts": []})
     best = best_attempt(state["attempts"])
-    return {"invoice": best["invoice"], "issues": best["issues"], "attempts": len(state["attempts"])}
+    return {
+        "invoice": best["invoice"],
+        "issues": best["issues"],
+        "attempts": len(state["attempts"]),
+        "status": status_for(best["invoice"], best["issues"]),
+    }

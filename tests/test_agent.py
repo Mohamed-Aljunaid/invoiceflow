@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from agent import run_agent
+from agent import Status, run_agent
 
 
 def _answer(total="11.90", **over):
@@ -30,6 +30,7 @@ def test_valid_first_answer_needs_no_retry():
     out = run_agent([b"page"], provider=p, max_retries=2)
     assert out["attempts"] == 1 and out["issues"] == []
     assert out["invoice"].total == Decimal("11.90")
+    assert out["status"] == Status.APPROVED
 
 
 def test_retry_fixes_a_misread_total_and_sends_feedback():
@@ -37,6 +38,7 @@ def test_retry_fixes_a_misread_total_and_sends_feedback():
     out = run_agent([b"page"], provider=p, max_retries=2)
     assert out["attempts"] == 2 and out["issues"] == []
     assert out["invoice"].total == Decimal("11.90")
+    assert out["status"] == Status.APPROVED  # fixed by the retry
     retry_prompt = p.prompts[1]
     assert "= 11.90, but total is 19.10" in retry_prompt
     assert '"total": "19.10"' in retry_prompt  # previous answer included
@@ -51,6 +53,7 @@ def test_stops_after_max_retries_and_keeps_best_attempt():
     assert out["attempts"] == 3
     assert [i.check for i in out["issues"]] == ["totals"]  # attempt 2 was the best
     assert p.answers == []
+    assert out["status"] == Status.NEEDS_REVIEW
 
 
 def test_worse_retry_does_not_replace_earlier_answer():
@@ -70,6 +73,7 @@ def test_all_attempts_fail_to_parse():
     p = Scripted(_answer(total="x"), _answer(total="y"))
     out = run_agent([b"page"], provider=p, max_retries=1)
     assert out["invoice"] is None and out["issues"][0].check == "schema"
+    assert out["status"] == Status.NEEDS_REVIEW
 
 
 def test_no_retries():
