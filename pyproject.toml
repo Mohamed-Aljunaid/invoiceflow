@@ -1,0 +1,11 @@
+[project]
+name = "invoiceflow"
+version = "0.1.0"
+description = "Invoice extraction agent: PDFs and photos to validated, structured data."
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
