@@ -76,6 +76,16 @@ class Counts:
         return p, r, (2 * p * r / (p + r) if p + r else 0.0)
 
 
+def field_errors(pred: Invoice | None, gt: Invoice, fields: list[str]) -> list[tuple[str, object, object]]:
+    """(field, predicted, true) for every scored field that does not count as correct."""
+    p, g = flatten(pred), flatten(gt)
+    return [
+        (f, p.get(f), g.get(f))
+        for f in fields
+        if normalise(f, p.get(f)) != normalise(f, g.get(f))
+    ]
+
+
 def score(pairs: list[tuple[Invoice | None, Invoice]], fields: list[str]) -> dict[str, Counts]:
     """Counts per field over (prediction, ground truth) pairs, plus 'overall' (micro)."""
     counts = {f: Counts() for f in fields}

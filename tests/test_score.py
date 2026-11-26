@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from eval.score import SCALAR_FIELDS, Counts, normalise, score, score_line_items
+from eval.score import SCALAR_FIELDS, Counts, field_errors, normalise, score, score_line_items
 from schema import Invoice
 
 
@@ -96,6 +96,13 @@ def test_one_wrong_digit_breaks_the_row_but_not_other_columns():
 
 def test_failed_extraction_misses_every_row():
     assert _counts(None, _inv(A, B), "row exact") == (0, 0, 2)
+
+
+def test_field_errors_lists_only_wrong_fields():
+    gt = Invoice(invoice_number="A1", total=Decimal("10.80"), supplier={"name": "ACME LTD"})
+    pred = Invoice(invoice_number="A2", total=Decimal("10.8"), supplier={"name": "Acme Ltd"}, currency="USD")
+    errs = field_errors(pred, gt, SCALAR_FIELDS)
+    assert errs == [("invoice_number", "A2", "A1"), ("currency", "USD", None)]
 
 
 def test_only_listed_fields_are_scored():
