@@ -9,7 +9,8 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 - [x] Phase 1 – Setup: uv project (Python 3.11), folder skeleton, smoke tests.
 - [x] Phase 2 – Schema and data: invoice schema ([schema/schema.md](schema/schema.md)), converters for FATURA and SROIE, a generated set with line items, evaluation subsets.
 - [x] Phase 3 – Baseline extraction: ingestion (PDF/image to resized pages), Gemini provider with cache, throttle and retry, structured-output extraction, normalisation, CLI.
-- [ ] Phase 4 – Evaluation (baseline)
+- [x] Phase 4 – Evaluation (baseline): strict field-level scoring, line-item scoring, reports and error analysis.
+- [ ] Phase 5 – Validation and self-correction agent
 
 ## Test data
 
@@ -23,7 +24,23 @@ Known data issues: FATURA's printed totals do not add up (subtotal − discount 
 
 ## Results
 
-Scores will be added here after the evaluation phase.
+Baseline: `gemini-3.5-flash-lite`, one extraction call per invoice, no validation yet. Strict matching: amounts and dates must be exactly right; names and addresses are compared ignoring case, commas and spacing.
+
+| Set | Files | Precision | Recall | F1 |
+|---|---|---|---|---|
+| FATURA | 100 | 0.926 | 0.983 | 0.954 |
+| SROIE (4 fields) | 50 | 0.905 | 0.905 | 0.905 |
+| Own set | 20 | 1.000 | 1.000 | 1.000 |
+| Own set, line items (row exact) | 120 rows | 1.000 | 1.000 | 1.000 |
+
+What the errors are ([full analysis](eval/reports/baseline_analysis.md), [every error](eval/reports/baseline.md)):
+
+- Amounts and dates are almost always right: one wrong total in 170 files.
+- On FATURA, 46 of 65 errors are definition rules the model does not follow (a bare `$` reported as USD, a ship-to party reported as the buyer), and 7 are misread characters on small images.
+- On SROIE, 4 of 19 errors are wrong labels and 6 are a missing full stop; with the labels fixed, F1 is 0.925.
+- The generated own set is too easy to measure quality: it shows that line items, multi-page PDFs and number formats work, not how well real invoices are read.
+
+Reproduce: `uv run python -m eval.run all --report baseline` (answers are cached, so a rerun is free).
 
 ## Run locally
 
