@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     data_dir: Path = Path("data")
+    max_image_side_px: int = 1600
 
     llm_provider: str = "gemini"
     llm_max_requests_per_minute: int = 10
