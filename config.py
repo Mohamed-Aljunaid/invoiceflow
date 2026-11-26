@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("data")
     max_image_side_px: int = 1600
+    max_retries: int = 2  # extra extraction attempts when validation fails
 
     llm_provider: str = "gemini"
     llm_max_requests_per_minute: int = 10

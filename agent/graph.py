@@ -1,0 +1,93 @@
+"""The extraction agent as a LangGraph graph.
+
+    extract -> validate -> (issues and retries left?) -> extract again, else finish
+
+A retry sends the previous answer and the problems found, and asks the model to read
+the document again. The result is the attempt with the fewest issues, so a worse retry
+never replaces a better earlier answer.
+"""
+
+import json
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from config import settings
+from extract import ExtractionError, extract
+from llm import LLMProvider
+from schema import Invoice
+from validate import Issue, validate
+
+FEEDBACK = """A previous reading of this document had these problems:
+{problems}
+
+Previous answer:
+{previous}
+
+Look at the document again and return the corrected JSON. Re-read the values named above
+carefully, digit by digit. Keep values you are sure of. If the printed document itself
+really does not add up, return the values exactly as printed: never change a number just
+to make the checks pass."""
+
+
+class Attempt(TypedDict):
+    invoice: Invoice | None
+    raw: dict | None
+    issues: list[Issue]
+
+
+class State(TypedDict):
+    pages: list[bytes]
+    attempts: list[Attempt]
+
+
+def _feedback(last: Attempt) -> str:
+    problems = "\n".join(f"- {i.message}" for i in last["issues"])
+    previous = json.dumps(last["raw"], ensure_ascii=False, default=str)
+    return FEEDBACK.format(problems=problems, previous=previous)
+
+
+def build_graph(provider: LLMProvider | None = None, max_retries: int | None = None):
+    """Compile the agent graph. provider defaults to LLM_PROVIDER, max_retries to MAX_RETRIES."""
+    retries = settings.max_retries if max_retries is None else max_retries
+
+    def extract_node(state: State) -> dict:
+        feedback = _feedback(state["attempts"][-1]) if state["attempts"] else None
+        try:
+            inv = extract(state["pages"], provider=provider, feedback=feedback)
+            attempt = Attempt(invoice=inv, raw=inv.model_dump(mode="json"), issues=[])
+        except ExtractionError as e:
+            parse = Issue("schema", (), f"The answer did not fit the schema: {e}")
+            attempt = Attempt(invoice=None, raw=e.raw, issues=[parse])
+        return {"attempts": [*state["attempts"], attempt]}
+
+    def validate_node(state: State) -> dict:
+        last = state["attempts"][-1]
+        if last["invoice"] is not None:
+            last = {**last, "issues": validate(last["invoice"])}
+        return {"attempts": [*state["attempts"][:-1], last]}
+
+    def route(state: State) -> str:
+        done = not state["attempts"][-1]["issues"] or len(state["attempts"]) > retries
+        return END if done else "extract"
+
+    g = StateGraph(State)
+    g.add_node("extract", extract_node)
+    g.add_node("validate", validate_node)
+    g.add_edge(START, "extract")
+    g.add_edge("extract", "validate")
+    g.add_conditional_edges("validate", route, ["extract", END])
+    return g.compile()
+
+
+def best_attempt(attempts: list[Attempt]) -> Attempt:
+    """The parsed attempt with the fewest issues (the latest on ties); a failed parse only if all failed."""
+    ranked = sorted(enumerate(attempts), key=lambda ia: (ia[1]["invoice"] is None, len(ia[1]["issues"]), -ia[0]))
+    return ranked[0][1]
+
+
+def run_agent(pages: list[bytes], provider: LLMProvider | None = None, max_retries: int | None = None) -> dict:
+    """Run the graph on one document. Returns the best attempt and how many attempts were made."""
+    state = build_graph(provider, max_retries).invoke({"pages": pages, "attempts": []})
+    best = best_attempt(state["attempts"])
+    return {"invoice": best["invoice"], "issues": best["issues"], "attempts": len(state["attempts"])}

@@ -62,11 +62,15 @@ def llm_schema(model: type[BaseModel] = Invoice) -> dict:
     return {"type": "object", "properties": props, "required": list(props)}
 
 
-def extract(pages: list[bytes], provider: LLMProvider | None = None) -> Invoice:
-    """Send the page images to the LLM and parse the answer into an Invoice."""
+def extract(pages: list[bytes], provider: LLMProvider | None = None, feedback: str | None = None) -> Invoice:
+    """Send the page images to the LLM and parse the answer into an Invoice.
+
+    feedback: problems found in a previous attempt, added to the prompt for a retry.
+    """
     if not pages:
         raise ValueError("no pages to extract from")
-    raw = (provider or get_provider()).generate_json(PROMPT, pages, llm_schema())
+    prompt = f"{PROMPT}\n\n{feedback}" if feedback else PROMPT
+    raw = (provider or get_provider()).generate_json(prompt, pages, llm_schema())
     try:
         return Invoice.model_validate(normalize(raw))
     except ValidationError as e:
