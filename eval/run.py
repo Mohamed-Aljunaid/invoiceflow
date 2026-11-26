@@ -3,7 +3,7 @@
 Each prediction is saved to data/eval/<dataset>/predictions/<stem>.json (the invoice,
 or {"error": ...}). LLM answers are cached, so a rerun only sends files not yet done.
 
-Usage: uv run python -m eval.run <fatura|sroie|own> [--limit N]
+Usage: uv run python -m eval.run <fatura|sroie|own|all> [--limit N]
 """
 
 import argparse
@@ -11,7 +11,7 @@ import json
 import sys
 
 from config import settings
-from eval.score import DATASET_FIELDS, score, table
+from eval.score import DATASET_FIELDS, score, score_line_items, table
 from eval.subsets import all_subsets
 from extract import ExtractionError, extract
 from ingest import load_pages
@@ -43,12 +43,19 @@ def run(dataset: str, limit: int | None = None) -> list[tuple[Invoice | None, In
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m eval.run", description=__doc__.splitlines()[0])
-    parser.add_argument("dataset", choices=list(DATASET_FIELDS))
-    parser.add_argument("--limit", type=int, help="only the first N files (cheap check)")
+    parser.add_argument("dataset", choices=[*DATASET_FIELDS, "all"])
+    parser.add_argument("--limit", type=int, help="only the first N files per dataset (cheap check)")
     args = parser.parse_args()
-    pairs = run(args.dataset, args.limit)
-    print(f"\n{args.dataset}: {len(pairs)} files, {sum(p is None for p, _ in pairs)} extraction errors\n")
-    print(table(score(pairs, DATASET_FIELDS[args.dataset])))
+    datasets = list(DATASET_FIELDS) if args.dataset == "all" else [args.dataset]
+    reports = []
+    for name in datasets:  # run everything first, then print all tables together
+        pairs = run(name, args.limit)
+        report = f"\n## {name}: {len(pairs)} files, {sum(p is None for p, _ in pairs)} extraction errors\n\n"
+        report += table(score(pairs, DATASET_FIELDS[name]))
+        if name == "own":  # only the own set has labelled line items
+            report += "\n\n### Line items\n\n" + table(score_line_items(pairs))
+        reports.append(report)
+    print("\n".join(reports))
 
 
 if __name__ == "__main__":

@@ -19,7 +19,8 @@ from dataclasses import dataclass
 from eval.sroie import SCORED_FIELDS as SROIE_FIELDS
 from schema import Invoice
 
-TEXT_FIELDS = {"supplier.name", "supplier.address", "buyer.name", "buyer.address"}
+TEXT_FIELDS = {"supplier.name", "supplier.address", "buyer.name", "buyer.address", "line_items.description"}
+ITEM_FIELDS = ["description", "quantity", "unit_price", "line_total"]
 
 
 def flatten(inv: Invoice | None) -> dict:
@@ -84,6 +85,52 @@ def score(pairs: list[tuple[Invoice | None, Invoice]], fields: list[str]) -> dic
             counts[f].add(normalise(f, p.get(f)), normalise(f, g.get(f)))
     counts["overall"] = Counts(*(sum(getattr(c, k) for c in counts.values()) for k in ("tp", "fp", "fn")))
     return counts
+
+
+def score_line_items(pairs: list[tuple[Invoice | None, Invoice]]) -> dict[str, Counts]:
+    """Counts per line-item column, 'overall' (micro over columns) and 'row exact'.
+
+    Rows are paired greedily by how many columns agree (best pairs first, earliest rows on
+    ties), so one missed or extra row does not shift all later rows. Rows that agree on no
+    column are not paired. Unpaired predicted rows are false positives, unpaired true rows
+    false negatives.
+    """
+    cols = {f: Counts() for f in ITEM_FIELDS}
+    rows = Counts()
+
+    def norm(inv):
+        return [
+            tuple(normalise(f"line_items.{f}", getattr(li, f)) for f in ITEM_FIELDS)
+            for li in (inv.line_items if inv else [])
+        ]
+
+    empty = (None,) * len(ITEM_FIELDS)
+    for pred, gt in pairs:
+        p_rows, g_rows = norm(pred), norm(gt)
+        # Pair the best-agreeing rows first, over the whole invoice; rows with nothing in common stay unpaired.
+        candidates = sorted(
+            (-sum(a is not None and a == b for a, b in zip(p, g)), i, j)
+            for i, g in enumerate(g_rows) for j, p in enumerate(p_rows)
+        )
+        match, used = {}, set()
+        for neg_agree, i, j in candidates:
+            if neg_agree < 0 and i not in match and j not in used:
+                match[i] = j
+                used.add(j)
+        for i, g in enumerate(g_rows):
+            p = p_rows[match[i]] if i in match else empty
+            for f, a, b in zip(ITEM_FIELDS, p, g):
+                cols[f].add(a, b)
+            rows.add(p if i in match else None, g)
+        for j in set(range(len(p_rows))) - used:
+            for f, a in zip(ITEM_FIELDS, p_rows[j]):
+                cols[f].add(a, None)
+            rows.add(p_rows[j], None)
+
+    out = {f"line_items.{f}": c for f, c in cols.items()}
+    out["overall"] = Counts(*(sum(getattr(c, k) for c in cols.values()) for k in ("tp", "fp", "fn")))
+    out["row exact"] = rows
+    return out
 
 
 def table(counts: dict[str, Counts]) -> str:
