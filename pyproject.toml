@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Invoice extraction agent: PDFs and photos to validated, structured data."
 requires-python = ">=3.11"
 dependencies = [
+    "pillow>=13.0.0",
     "pydantic>=2.14.4",
+    "pymupdf>=2.2",
 ]
 
 [dependency-groups]
