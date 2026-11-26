@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     data_dir: Path = Path("data")
+
+    llm_provider: str = "gemini"
+    llm_max_requests_per_minute: int = 10
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = ""
+
     eval_fatura_count: int = 100
     eval_sroie_count: int = 50
     eval_own_count: int = 20

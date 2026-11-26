@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Invoice extraction agent: PDFs and photos to validated, structured data."
 requires-python = ">=3.11"
 dependencies = [
+    "google-genai>=3.6.1",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
