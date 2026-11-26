@@ -4,7 +4,7 @@ import httpx2
 from google import genai
 from google.genai import errors, types
 
-from llm.base import LLMProvider, RetryableError, image_mime
+from llm.base import LLMProvider, QuotaExhaustedError, RetryableError, image_mime
 
 RETRY_CODES = {429, 500, 502, 503, 504}
 
@@ -32,6 +32,8 @@ class GeminiProvider(LLMProvider):
                 model=self.model, contents=[*parts, prompt], config=config
             )
         except errors.APIError as e:
+            if e.code == 429 and "PerDay" in str(e):  # e.g. GenerateRequestsPerDayPerProjectPerModel-FreeTier
+                raise QuotaExhaustedError(str(e)) from e
             if e.code in RETRY_CODES:
                 raise RetryableError(str(e)) from e
             raise

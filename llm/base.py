@@ -18,6 +18,10 @@ class RetryableError(Exception):
     """A temporary failure (rate limit, server error, network): worth trying again."""
 
 
+class QuotaExhaustedError(RetryableError):
+    """The daily quota is used up: retrying now is pointless, but a later run will work."""
+
+
 def image_mime(data: bytes) -> str:
     """MIME type of a JPEG or PNG image; anything else is refused."""
     if data.startswith(b"\xff\xd8"):
@@ -52,8 +56,8 @@ class LLMProvider(ABC):
             try:
                 text = self._call(prompt, images, schema)
                 break
-            except RetryableError:
-                if attempt == MAX_ATTEMPTS - 1:
+            except RetryableError as e:
+                if attempt == MAX_ATTEMPTS - 1 or isinstance(e, QuotaExhaustedError):
                     raise
                 self.sleep(BACKOFF_SECONDS * 2**attempt)
 

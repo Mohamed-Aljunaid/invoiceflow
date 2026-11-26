@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
-from llm.base import MAX_ATTEMPTS, LLMProvider, RetryableError
+from llm.base import MAX_ATTEMPTS, LLMProvider, QuotaExhaustedError, RetryableError
 from llm.gemini import GeminiProvider
 
 JPEG = b"\xff\xd8\xff\xe0fake"
@@ -56,6 +56,20 @@ def test_gives_up_after_max_attempts():
     with pytest.raises(RetryableError):
         p.generate_json("read", [], SCHEMA)
     assert p.calls == MAX_ATTEMPTS
+
+
+def test_daily_quota_stops_at_once():
+    p = FakeProvider([QuotaExhaustedError("PerDay"), '{"never": 1}'])
+    with pytest.raises(QuotaExhaustedError):
+        p.generate_json("read", [], SCHEMA)
+    assert p.calls == 1
+
+
+def test_gemini_daily_quota_is_recognised():
+    msg = {"error": {"message": "Quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier", "status": "X"}}
+    g, _ = _gemini(errors.APIError(429, msg))
+    with pytest.raises(QuotaExhaustedError):
+        g._call("p", [], SCHEMA)
 
 
 def test_other_errors_are_not_retried():

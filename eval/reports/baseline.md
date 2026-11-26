@@ -1,6 +1,6 @@
 # Evaluation report: baseline
 
-Model: `gemini/gemini-3.5-flash-lite`. Date: 2026-11-26.
+Model: `gemini/gemini-3.5-flash-lite`, single extraction call. Date: 2026-11-26.
 
 # Scores
 
