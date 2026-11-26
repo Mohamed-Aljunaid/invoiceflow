@@ -30,4 +30,5 @@ The full plan is in `PLAN.md`. Read it before doing anything.
 ## Progress
 
 - [x] Phase 1 – Setup: uv project (Python 3.11 from `E:\uv\python`), smoke tests, private repo https://github.com/Mohamed-Aljunaid/invoiceflow
-- [ ] Phase 2 – Schema and data (next: Step 2.1, invoice schema)
+- [x] Phase 2 – Schema and data: schema in `schema/`, converters and subsets in `eval/`, data in `data/` (see README "Test data"). Settings in `config.py`.
+- [ ] Phase 3 – Baseline extraction (next: Step 3.1, provider interface)
