@@ -31,4 +31,6 @@ The full plan is in `PLAN.md`. Read it before doing anything.
 
 - [x] Phase 1 – Setup: uv project (Python 3.11 from `E:\uv\python`), smoke tests, private repo https://github.com/Mohamed-Aljunaid/invoiceflow
 - [x] Phase 2 – Schema and data: schema in `schema/`, converters and subsets in `eval/`, data in `data/` (see README "Test data"). Settings in `config.py`.
-- [ ] Phase 3 – Baseline extraction (next: Step 3.1, provider interface)
+- [x] Phase 3 – Baseline extraction: `ingest/`, `llm/` (Gemini, model `gemini-3.5-flash-lite`), `extract/` (prompt = rules + schema.md, normalisation), CLI `python -m extract <file>`.
+- [ ] Phase 4 – Evaluation (next: Step 4.1, scoring script)
+  - Notes from the Phase 3 spot check (2 FATURA, 2 SROIE): text scoring must ignore case, commas and spacing (SROIE labels are all caps; models join address lines without commas). Seen model errors: PO number taken as invoice number, bare "$" mapped to USD, a dropped digit in a postcode on a 595 px FATURA image. Not fixed on purpose: those files are test data.

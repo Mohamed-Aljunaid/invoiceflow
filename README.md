@@ -8,7 +8,8 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 
 - [x] Phase 1 – Setup: uv project (Python 3.11), folder skeleton, smoke tests.
 - [x] Phase 2 – Schema and data: invoice schema ([schema/schema.md](schema/schema.md)), converters for FATURA and SROIE, a generated set with line items, evaluation subsets.
-- [ ] Phase 3 – Baseline extraction
+- [x] Phase 3 – Baseline extraction: ingestion (PDF/image to resized pages), Gemini provider with cache, throttle and retry, structured-output extraction, normalisation, CLI.
+- [ ] Phase 4 – Evaluation (baseline)
 
 ## Test data
 
@@ -33,6 +34,14 @@ uv sync                 # create .venv and install dependencies
 copy .env.example .env  # then fill in GEMINI_API_KEY
 uv run pytest           # run the tests
 ```
+
+Extract one invoice (needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env`):
+
+```powershell
+uv run python -m extract path\to\invoice.pdf   # prints the invoice as JSON
+```
+
+Answers are cached in `data/cache/llm/`, so the same file and prompt are never sent twice.
 
 Build the test data (everything goes to `data/`, which is not in Git):
 
