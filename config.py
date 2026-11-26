@@ -1,0 +1,19 @@
+"""App settings, read from environment variables and .env (see .env.example)."""
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Settings used so far; more are added as the phases need them."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    data_dir: Path = Path("data")
+    eval_fatura_count: int = 100
+    eval_sroie_count: int = 50
+    eval_own_count: int = 20
+
+
+settings = Settings()

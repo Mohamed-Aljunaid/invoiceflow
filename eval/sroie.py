@@ -25,6 +25,11 @@ from schema import Invoice
 
 SCORED_FIELDS = ["supplier.name", "supplier.address", "invoice_date", "total"]
 
+# Label fixes, each checked by eye against the receipt image.
+CORRECTIONS = {
+    "X51005433522": {"total": "8.20"},  # label empty; receipt prints Nett Total $8.20
+}
+
 # Tried in order; the first one that gives a real date wins.
 _DATE_FORMATS = [
     "%d/%m/%Y", "%d/%m/%y", "%m/%d/%Y",
@@ -78,7 +83,7 @@ def main(src: Path, dst: Path) -> None:
     for s in samples:
         stem = Path(s["filepath"]).stem
         try:
-            inv = convert(s)
+            inv = convert({**s, **CORRECTIONS.get(stem, {})})
         except ValueError as e:  # includes pydantic ValidationError
             errors.append(f"{stem}: {e}")
             continue
