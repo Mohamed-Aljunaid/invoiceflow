@@ -3,7 +3,9 @@ name = "invoiceflow"
 version = "0.1.0"
 description = "Invoice extraction agent: PDFs and photos to validated, structured data."
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+]
 
 [dependency-groups]
 dev = [
