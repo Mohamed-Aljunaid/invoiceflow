@@ -12,7 +12,8 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 - [x] Phase 4 – Evaluation (baseline): strict field-level scoring, line-item scoring, reports and error analysis.
 - [x] Phase 5 – Validation and self-correction agent: rule checks, LangGraph extract → validate → retry, approved / needs-review status.
 - [x] Phase 6 – API and frontend: FastAPI + SQLite, React app with upload, invoice list, review screen and Excel/CSV export, checked end to end in the browser.
-- [ ] Phase 7 – Tracing and monitoring
+- [x] Phase 7 – Tracing and monitoring: a local log of every processed document (latency, tokens, retries, failed checks, status) with a summary, and optional LangSmith tracing.
+- [ ] Phase 8 – Packaging and deployment (optional)
 
 ## Test data
 
@@ -79,6 +80,16 @@ cd frontend; npm install; npm run dev   # app on http://localhost:5173
 ```
 
 Upload invoices, open one to compare the page with the extracted fields, correct what is wrong (failed checks are highlighted), approve, and export the approved invoices to Excel or CSV. Invoices and uploads are stored in `data/` (`invoices.db`, `uploads/`).
+
+### Monitoring
+
+Every processed document adds one line to `data/logs/extractions.jsonl`: status, attempts, failed checks, latency, LLM calls, cache hits and tokens. A summary (review rate, retry rate, latency average and p95, cache hit rate, tokens, most common failed checks):
+
+```powershell
+uv run python -m agent.metrics     # or GET http://localhost:8000/metrics
+```
+
+Optional full traces in [LangSmith](https://smith.langchain.com): set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env`. Traces contain the prompts and the extracted values, never the invoice images. The local log works without it, also offline.
 
 Extract one invoice from the command line:
 
