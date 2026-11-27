@@ -128,7 +128,9 @@ def test_export_only_approved_invoices(client, monkeypatch):
     assert len(rows) == 2  # header + the approved invoice
     assert rows[1][rows[0].index("total")] == "11.90"
 
-    wb = load_workbook(io.BytesIO(client.get("/export").content))
+    xlsx = client.get("/export")
+    assert xlsx.headers["content-disposition"] == 'attachment; filename="invoices.xlsx"'  # browser downloads it
+    wb = load_workbook(io.BytesIO(xlsx.content))
     assert wb["Invoices"].max_row == 2
     items = list(wb["Line items"].values)
     assert items[1][2:] == ("Widget", 2, 5, 10)  # numbers, usable in Excel formulas

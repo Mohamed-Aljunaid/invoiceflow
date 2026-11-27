@@ -80,7 +80,10 @@ export const getHealth = () => request<Health>('/health')
 
 export const getInvoice = (id: number) => request<InvoiceRecord>(`/invoices/${id}`)
 
-export const pageUrl = (id: number, page: number) => `${API_URL}/invoices/${id}/pages/${page}`
+/** Download link for approved invoices (Excel has an extra sheet with the line items). */
+export const exportUrl = (format: 'xlsx' | 'csv') => `${API_URL}/export?format=${format}`
+
+export const pageUrl =(id: number, page: number) => `${API_URL}/invoices/${id}/pages/${page}`
 
 /** Save corrections; the server checks them again and the invoice then needs approval. */
 export const saveInvoice = (id: number, invoice: Invoice) =>

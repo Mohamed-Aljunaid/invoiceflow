@@ -117,7 +117,24 @@ th {
   color: #92400e;
 }
 
+/* links that look like buttons (downloads) */
+a.button {
+  display: inline-block;
+  padding: 0.4rem 1rem;
+  border: 1px solid #1d4ed8;
+  border-radius: 6px;
+  background: #1d4ed8;
+  color: #fff;
+  text-decoration: none;
+}
+
+a.button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 /* secondary and link-style buttons */
+a.button.secondary,
 button.secondary {
   background: #fff;
   color: #1d4ed8;

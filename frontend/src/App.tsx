@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API_URL, listInvoices, type InvoiceSummary } from './api'
+import Export from './Export'
 import InvoiceList from './InvoiceList'
 import Review from './Review'
 import Upload from './Upload'
@@ -41,7 +42,14 @@ export default function App() {
           <Upload onUploaded={refresh} />
           <section className="card" aria-labelledby="list-heading">
             <h2 id="list-heading">Invoices</h2>
-            {invoices === null ? <p>Loading…</p> : <InvoiceList invoices={invoices} onOpen={setOpenId} />}
+            {invoices === null ? (
+              <p>Loading…</p>
+            ) : (
+              <>
+                <Export approved={invoices.filter((i) => i.status === 'approved').length} />
+                <InvoiceList invoices={invoices} onOpen={setOpenId} />
+              </>
+            )}
           </section>
         </>
       )}
