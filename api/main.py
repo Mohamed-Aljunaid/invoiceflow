@@ -15,7 +15,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook
 
@@ -190,3 +190,8 @@ def export(format: Literal["xlsx", "csv"] = Query("xlsx")) -> Response:
 FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
 if FRONTEND_DIST.is_dir():
     app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
+else:
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        """No built frontend: send visitors to the API docs instead of a 404."""
+        return RedirectResponse("/docs")
