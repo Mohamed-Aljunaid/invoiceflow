@@ -11,7 +11,8 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 - [x] Phase 3 – Baseline extraction: ingestion (PDF/image to resized pages), Gemini provider with cache, throttle and retry, structured-output extraction, normalisation, CLI.
 - [x] Phase 4 – Evaluation (baseline): strict field-level scoring, line-item scoring, reports and error analysis.
 - [x] Phase 5 – Validation and self-correction agent: rule checks, LangGraph extract → validate → retry, approved / needs-review status.
-- [ ] Phase 6 – API and frontend: FastAPI + SQLite, React app with upload, invoice list, review screen and Excel/CSV export (built and tested; waiting for a check in the browser).
+- [x] Phase 6 – API and frontend: FastAPI + SQLite, React app with upload, invoice list, review screen and Excel/CSV export, checked end to end in the browser.
+- [ ] Phase 7 – Tracing and monitoring
 
 ## Test data
 
