@@ -1,22 +1,36 @@
-import { useEffect, useState } from 'react'
-import { API_URL, getHealth, type Health } from './api'
+import { useCallback, useEffect, useState } from 'react'
+import { API_URL, listInvoices, type InvoiceSummary } from './api'
+import InvoiceList from './InvoiceList'
+import Upload from './Upload'
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null)
+  const [invoices, setInvoices] = useState<InvoiceSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    getHealth().then(setHealth).catch((e: Error) => setError(e.message))
+  const refresh = useCallback(() => {
+    listInvoices()
+      .then((list) => {
+        setInvoices(list)
+        setError(null)
+      })
+      .catch((e: Error) => setError(e.message))
   }, [])
+
+  useEffect(refresh, [refresh])
 
   return (
     <main>
       <h1>InvoiceFlow</h1>
-      <p role="status">
-        {health && `API connected (${health.provider}).`}
-        {error && `Cannot reach the API at ${API_URL}: ${error}. Start it with: uv run uvicorn api.main:app`}
-        {!health && !error && 'Connecting to the API…'}
-      </p>
+      {error && (
+        <p role="alert" className="errors">
+          Cannot reach the API at {API_URL}: {error}. Start it with: <code>uv run uvicorn api.main:app</code>
+        </p>
+      )}
+      <Upload onUploaded={refresh} />
+      <section className="card" aria-labelledby="list-heading">
+        <h2 id="list-heading">Invoices</h2>
+        {invoices === null ? <p>Loading…</p> : <InvoiceList invoices={invoices} />}
+      </section>
     </main>
   )
 }
