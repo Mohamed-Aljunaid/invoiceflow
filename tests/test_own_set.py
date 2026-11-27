@@ -43,3 +43,26 @@ def test_rendered_pdf_shows_the_ground_truth(tmp_path):
     assert f"{inv.total:,.2f}" in text
     for li in inv.line_items:
         assert li.description in text
+
+
+def test_hard_cases_are_present_and_truth_follows_the_schema():
+    pairs = _all()
+    assert sum(1 for _, s in pairs if s["ship_to"]) >= 5
+    for inv, s in pairs:
+        if s["ship_to"]:
+            assert inv.buyer.name != s["ship_to"][0]  # buyer is bill-to, never ship-to
+        if inv.due_date is None:
+            assert s["terms"]  # only terms printed: due date is not calculated
+        if len(s["tax_parts"]) > 1:
+            assert inv.tax == sum(amt for _, amt in s["tax_parts"])
+    assert any(len(s["tax_parts"]) > 1 for _, s in pairs)
+    assert len({s["font"] for _, s in pairs}) == 5
+
+
+def test_distractors_are_printed(tmp_path):
+    inv, style = _all()[0]  # classic layout with a ship-to party and an order date
+    pdf = tmp_path / "x.pdf"
+    write_pdf(render_html(inv, style), pdf, style["font"])
+    text = pymupdf.open(pdf)[0].get_text().replace("\xa0", " ").replace("\xad", "-")
+    for printed in (style["ship_to"][0], style["order_no"], style["customer_id"], inv.buyer.name):
+        assert printed in text
