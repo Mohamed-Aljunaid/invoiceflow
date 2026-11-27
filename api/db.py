@@ -69,6 +69,11 @@ def get(invoice_id: int) -> dict | None:
         return _row(r) if r else None
 
 
+def delete(invoice_id: int) -> None:
+    with closing(_connect()) as con, con:
+        con.execute("DELETE FROM invoices WHERE id = ?", (invoice_id,))
+
+
 def update(invoice_id: int, **fields) -> None:
     """Update the given columns (invoice and issues are stored as JSON)."""
     for key in ("invoice", "issues"):

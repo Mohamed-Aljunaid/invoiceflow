@@ -257,6 +257,14 @@ table.flagged {
   margin-top: 1rem;
 }
 
+/* destructive action: kept apart on the right, and always confirmed first */
+button.danger {
+  margin-left: auto;
+  background: #fff;
+  color: #b91c1c;
+  border-color: #b91c1c;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -137,6 +137,15 @@ def approve(invoice_id: int) -> dict:
     return db.get(invoice_id)
 
 
+@app.delete("/invoices/{invoice_id}", status_code=204)
+def delete_invoice(invoice_id: int) -> Response:
+    """Delete the invoice and its uploaded file. Cannot be undone."""
+    record = _found(invoice_id)
+    db.delete(invoice_id)
+    Path(record["file_path"]).unlink(missing_ok=True)
+    return Response(status_code=204)
+
+
 @app.get("/export")
 def export(format: Literal["xlsx", "csv"] = Query("xlsx")) -> Response:
     """Approved invoices as Excel (invoices and line items sheets) or CSV (one row per invoice)."""

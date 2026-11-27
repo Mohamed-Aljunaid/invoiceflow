@@ -3,6 +3,7 @@
 import csv
 import io
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -109,6 +110,17 @@ def test_correction_is_validated_and_needs_approval(client):
 
     r = client.post(f"/invoices/{inv_id}/approve")
     assert r.json()["status"] == "approved" and r.json()["reviewed"] is True
+
+
+def test_delete_removes_invoice_and_file(client):
+    keep, gone = _upload(client).json(), _upload(client).json()
+    file = Path(gone["file_path"])
+    assert file.exists()
+    assert client.delete(f"/invoices/{gone['id']}").status_code == 204
+    assert not file.exists()
+    assert client.get(f"/invoices/{gone['id']}").status_code == 404
+    assert [i["id"] for i in client.get("/invoices").json()] == [keep["id"]]
+    assert client.delete(f"/invoices/{gone['id']}").status_code == 404
 
 
 def test_cannot_approve_when_nothing_was_read(client, monkeypatch):

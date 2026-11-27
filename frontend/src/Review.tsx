@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   approveInvoice,
+  deleteInvoice,
   getInvoice,
   pageUrl,
   saveInvoice,
@@ -77,6 +78,19 @@ export default function Review({ id, onBack }: { id: number; onBack: () => void 
     } catch (e) {
       setError((e as Error).message)
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(filename: string) {
+    if (!window.confirm(`Delete ${filename} and its extracted data? This cannot be undone.`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteInvoice(id)
+      onBack()
+    } catch (e) {
+      setError((e as Error).message)
       setBusy(false)
     }
   }
@@ -248,6 +262,9 @@ export default function Review({ id, onBack }: { id: number; onBack: () => void 
               Approve
             </button>
             {dirty && <span>Save your corrections before approving.</span>}
+            <button type="button" className="danger" disabled={busy} onClick={() => void remove(record.filename)}>
+              Delete invoice
+            </button>
           </div>
           <p role="status" aria-live="polite">
             {message}

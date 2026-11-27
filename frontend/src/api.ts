@@ -94,7 +94,13 @@ export const saveInvoice = (id: number, invoice: Invoice) =>
     body: JSON.stringify(invoice),
   })
 
-export const approveInvoice = (id: number) => request<InvoiceRecord>(`/invoices/${id}/approve`, { method: 'POST' })
+/** Delete an invoice and its uploaded file (the server answers 204 with no body). */
+export async function deleteInvoice(id: number): Promise<void> {
+  const res = await fetch(`${API_URL}/invoices/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+}
+
+export const approveInvoice =(id: number) => request<InvoiceRecord>(`/invoices/${id}/approve`, { method: 'POST' })
 
 export const listInvoices = () => request<InvoiceSummary[]>('/invoices')
 
