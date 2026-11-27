@@ -28,7 +28,7 @@ class FakeProvider(LLMProvider):
         a = self.answers.pop(0)
         if isinstance(a, Exception):
             raise a
-        return a
+        return a, {"input_tokens": 100, "output_tokens": 20}
 
 
 def test_same_request_is_answered_from_cache(tmp_path):
@@ -56,6 +56,26 @@ def test_gives_up_after_max_attempts():
     with pytest.raises(RetryableError):
         p.generate_json("read", [], SCHEMA)
     assert p.calls == MAX_ATTEMPTS
+
+
+def test_calls_are_recorded_with_tokens_and_cache_hits(tmp_path):
+    from llm.base import recording
+
+    p = FakeProvider([RetryableError("503"), '{"a": 1}'], cache_dir=tmp_path)
+    with recording() as calls:
+        p.generate_json("read", [JPEG], SCHEMA)
+        p.generate_json("read", [JPEG], SCHEMA)  # cache hit
+    assert [(c["cached"], c["http_attempts"], c["input_tokens"], c["output_tokens"]) for c in calls] == [
+        (False, 2, 100, 20), (True, 0, 0, 0)]
+    p2 = FakeProvider(['{"a": 2}'])
+    p2.generate_json("outside", [], SCHEMA)  # no recording block: nothing collected, no error
+
+
+def test_trace_inputs_never_contain_image_bytes():
+    from llm.base import _trace_inputs
+
+    traced = _trace_inputs({"self": object(), "prompt": "read", "images": [JPEG, JPEG], "schema": SCHEMA})
+    assert traced == {"prompt": "read", "images": "2 image(s)"}
 
 
 def test_daily_quota_stops_at_once():
@@ -96,7 +116,8 @@ def _gemini(outcome):
         if isinstance(outcome, Exception):
             raise outcome
         generate_content.kw = kw
-        return SimpleNamespace(text=outcome)
+        usage = SimpleNamespace(prompt_token_count=1200, candidates_token_count=150, thoughts_token_count=None)
+        return SimpleNamespace(text=outcome, usage_metadata=usage)
 
     g = GeminiProvider("key", "model-x", cache_dir=None, max_requests_per_minute=600)
     g.client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
@@ -105,7 +126,7 @@ def _gemini(outcome):
 
 def test_gemini_sends_images_prompt_and_schema():
     g, fake = _gemini(json.dumps({"total": "9.00"}))
-    assert g._call("read this", [JPEG], SCHEMA) == '{"total": "9.00"}'
+    assert g._call("read this", [JPEG], SCHEMA) == ('{"total": "9.00"}', {"input_tokens": 1200, "output_tokens": 150})
     assert fake.kw["model"] == "model-x"
     assert fake.kw["contents"][-1] == "read this"
     assert fake.kw["config"].response_json_schema == SCHEMA

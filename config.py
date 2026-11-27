@@ -1,5 +1,6 @@
 """App settings, read from environment variables and .env (see .env.example)."""
 
+import os
 from pathlib import Path
 
 from pydantic import SecretStr
@@ -24,9 +25,25 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = ""
 
+    langsmith_tracing: bool = False  # off by default: traces leave this machine
+    langsmith_api_key: SecretStr = SecretStr("")
+    langsmith_project: str = "invoiceflow"
+
     eval_fatura_count: int = 100
     eval_sroie_count: int = 50
     eval_own_count: int = 20
 
 
+def enable_langsmith(s: "Settings") -> bool:
+    """Copy LangSmith settings into the environment, where the langsmith client reads them."""
+    if not (s.langsmith_tracing and s.langsmith_api_key.get_secret_value()):
+        os.environ["LANGSMITH_TRACING"] = "false"  # also overrides a stray shell variable
+        return False
+    os.environ["LANGSMITH_TRACING"] = "true"
+    os.environ["LANGSMITH_API_KEY"] = s.langsmith_api_key.get_secret_value()
+    os.environ["LANGSMITH_PROJECT"] = s.langsmith_project
+    return True
+
+
 settings = Settings()
+enable_langsmith(settings)

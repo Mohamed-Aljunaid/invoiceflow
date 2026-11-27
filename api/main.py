@@ -18,6 +18,7 @@ from fastapi.responses import Response
 from openpyxl import Workbook
 
 from agent import run_agent
+from agent.metrics import read_log, summarize
 from api import db
 from config import settings
 from ingest import load_pages
@@ -54,6 +55,12 @@ def _summary(r: dict) -> dict:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "provider": settings.llm_provider}
+
+
+@app.get("/metrics")
+def metrics() -> dict:
+    """Review rate, latency, retries, tokens and failed checks from the local log."""
+    return summarize(read_log())
 
 
 @app.post("/invoices", status_code=201)

@@ -8,6 +8,7 @@ never replaces a better earlier answer.
 """
 
 import json
+import time
 from enum import Enum
 from typing import TypedDict
 
@@ -15,7 +16,9 @@ from langgraph.graph import END, START, StateGraph
 
 from config import settings
 from extract import ExtractionError, extract
+from agent.metrics import log_run
 from llm import LLMProvider
+from llm.base import recording
 from schema import Invoice
 from validate import Issue, validate
 
@@ -48,7 +51,8 @@ class Attempt(TypedDict):
 
 
 class State(TypedDict):
-    pages: list[bytes]
+    # The page images are not part of the state: LangGraph traces the state, and images
+    # must never be sent to LangSmith. The nodes get them from build_graph instead.
     attempts: list[Attempt]
 
 
@@ -58,14 +62,17 @@ def _feedback(last: Attempt) -> str:
     return FEEDBACK.format(problems=problems, previous=previous)
 
 
-def build_graph(provider: LLMProvider | None = None, max_retries: int | None = None):
-    """Compile the agent graph. provider defaults to LLM_PROVIDER, max_retries to MAX_RETRIES."""
+def build_graph(pages: list[bytes], provider: LLMProvider | None = None, max_retries: int | None = None):
+    """Compile the agent graph for one document's pages.
+
+    provider defaults to LLM_PROVIDER, max_retries to MAX_RETRIES. Invoke with {"attempts": []}.
+    """
     retries = settings.max_retries if max_retries is None else max_retries
 
     def extract_node(state: State) -> dict:
         feedback = _feedback(state["attempts"][-1]) if state["attempts"] else None
         try:
-            inv = extract(state["pages"], provider=provider, feedback=feedback)
+            inv = extract(pages, provider=provider, feedback=feedback)
             attempt = Attempt(invoice=inv, raw=inv.model_dump(mode="json"), issues=[])
         except ExtractionError as e:
             parse = Issue("schema", (), f"The answer did not fit the schema: {e}")
@@ -103,11 +110,15 @@ def run_agent(pages: list[bytes], provider: LLMProvider | None = None, max_retri
     Returns the best invoice, its remaining issues, the number of attempts and the status
     (approved, or needs_review with the issues explaining why).
     """
-    state = build_graph(provider, max_retries).invoke({"pages": pages, "attempts": []})
+    start = time.monotonic()
+    with recording() as calls:
+        state = build_graph(pages, provider, max_retries).invoke({"attempts": []})
     best = best_attempt(state["attempts"])
-    return {
+    out = {
         "invoice": best["invoice"],
         "issues": best["issues"],
         "attempts": len(state["attempts"]),
         "status": status_for(best["invoice"], best["issues"]),
     }
+    log_run(out["status"].value, out["attempts"], out["issues"], time.monotonic() - start, calls)
+    return out

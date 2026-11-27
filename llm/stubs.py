@@ -8,7 +8,7 @@ class AnthropicProvider(LLMProvider):
 
     name = "anthropic"
 
-    def _call(self, prompt: str, images: list[bytes], schema: dict) -> str:
+    def _call(self, prompt: str, images: list[bytes], schema: dict) -> tuple[str, dict]:
         raise NotImplementedError("AnthropicProvider is a stub; use LLM_PROVIDER=gemini")
 
 
@@ -17,5 +17,5 @@ class OpenAIProvider(LLMProvider):
 
     name = "openai"
 
-    def _call(self, prompt: str, images: list[bytes], schema: dict) -> str:
+    def _call(self, prompt: str, images: list[bytes], schema: dict) -> tuple[str, dict]:
         raise NotImplementedError("OpenAIProvider is a stub; use LLM_PROVIDER=gemini")
