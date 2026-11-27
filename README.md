@@ -11,7 +11,7 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 - [x] Phase 3 – Baseline extraction: ingestion (PDF/image to resized pages), Gemini provider with cache, throttle and retry, structured-output extraction, normalisation, CLI.
 - [x] Phase 4 – Evaluation (baseline): strict field-level scoring, line-item scoring, reports and error analysis.
 - [x] Phase 5 – Validation and self-correction agent: rule checks, LangGraph extract → validate → retry, approved / needs-review status.
-- [ ] Phase 6 – API and frontend
+- [ ] Phase 6 – API and frontend: FastAPI + SQLite, React app with upload, invoice list, review screen and Excel/CSV export (built and tested; waiting for a check in the browser).
 
 ## Test data
 
@@ -70,7 +70,16 @@ copy .env.example .env  # then fill in GEMINI_API_KEY
 uv run pytest           # run the tests
 ```
 
-Extract one invoice (needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env`):
+Run the app (needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env`):
+
+```powershell
+uv run uvicorn api.main:app          # API on http://localhost:8000 (docs at /docs)
+cd frontend; npm install; npm run dev   # app on http://localhost:5173
+```
+
+Upload invoices, open one to compare the page with the extracted fields, correct what is wrong (failed checks are highlighted), approve, and export the approved invoices to Excel or CSV. Invoices and uploads are stored in `data/` (`invoices.db`, `uploads/`).
+
+Extract one invoice from the command line:
 
 ```powershell
 uv run python -m extract path\to\invoice.pdf   # prints the invoice as JSON
