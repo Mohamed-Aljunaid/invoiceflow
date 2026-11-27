@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     data_dir: Path = Path("data")
+    db_path: Path = Path("data/invoices.db")
+    upload_dir: Path = Path("data/uploads")
+    max_upload_mb: int = 20
+    cors_origins: list[str] = ["http://localhost:5173"]  # the Vite dev server
     max_image_side_px: int = 1600
     max_retries: int = 2  # extra extraction attempts when validation fails
 

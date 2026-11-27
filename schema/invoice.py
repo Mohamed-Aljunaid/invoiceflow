@@ -42,3 +42,18 @@ class Invoice(_Strict):
     discount: Decimal | None = None
     tax: Decimal | None = None
     total: Decimal | None = None
+
+
+def flatten(inv: Invoice | None) -> dict:
+    """Scalar fields as {'supplier.name': ..., 'total': ...}; line items are left out."""
+    if inv is None:
+        return {}
+    out = {}
+    for key, value in inv.model_dump().items():
+        if key == "line_items":
+            continue
+        if isinstance(value, dict):
+            out.update({f"{key}.{k}": v for k, v in value.items()})
+        else:
+            out[key] = value
+    return out

@@ -1,9 +1,12 @@
 """LLM providers. Use get_provider(); nothing outside llm/ should import a provider SDK."""
 
+from functools import cache
+
 from config import settings
-from llm.base import LLMProvider, RetryableError
+from llm.base import LLMProvider, QuotaExhaustedError, RetryableError
 
 
+@cache  # one shared instance, so the requests-per-minute throttle sees every call
 def get_provider() -> LLMProvider:
     """The provider named by LLM_PROVIDER, with caching under data/cache/llm."""
     common = {
@@ -22,4 +25,4 @@ def get_provider() -> LLMProvider:
     raise ValueError(f"unknown LLM_PROVIDER {settings.llm_provider!r}")
 
 
-__all__ = ["LLMProvider", "RetryableError", "get_provider"]
+__all__ = ["LLMProvider", "QuotaExhaustedError", "RetryableError", "get_provider"]

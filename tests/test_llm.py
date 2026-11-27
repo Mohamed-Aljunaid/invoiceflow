@@ -119,6 +119,18 @@ def test_gemini_error_mapping(code, retryable):
         g._call("p", [], SCHEMA)
 
 
+def test_get_provider_returns_one_shared_instance(monkeypatch):
+    from config import settings
+    from llm import get_provider
+
+    monkeypatch.setattr(settings, "llm_provider", "openai")  # a stub: no key needed
+    get_provider.cache_clear()
+    try:
+        assert get_provider() is get_provider()
+    finally:
+        get_provider.cache_clear()
+
+
 def test_gemini_needs_key_and_model():
     with pytest.raises(ValueError):
         GeminiProvider("", "model-x", cache_dir=None, max_requests_per_minute=10)

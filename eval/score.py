@@ -17,26 +17,10 @@ import re
 from dataclasses import dataclass
 
 from eval.sroie import SCORED_FIELDS as SROIE_FIELDS
-from schema import Invoice
+from schema import Invoice, flatten
 
 TEXT_FIELDS = {"supplier.name", "supplier.address", "buyer.name", "buyer.address", "line_items.description"}
 ITEM_FIELDS = ["description", "quantity", "unit_price", "line_total"]
-
-
-def flatten(inv: Invoice | None) -> dict:
-    """Scalar fields as {'supplier.name': ..., 'total': ...}; line items are left out."""
-    if inv is None:
-        return {}
-    out = {}
-    for key, value in inv.model_dump().items():
-        if key == "line_items":
-            continue
-        if isinstance(value, dict):
-            out.update({f"{key}.{k}": v for k, v in value.items()})
-        else:
-            out[key] = value
-    return out
-
 
 SCALAR_FIELDS = list(flatten(Invoice()))
 DATASET_FIELDS = {"fatura": SCALAR_FIELDS, "sroie": SROIE_FIELDS, "own": SCALAR_FIELDS}

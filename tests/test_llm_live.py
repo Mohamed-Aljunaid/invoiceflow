@@ -1,5 +1,6 @@
 """One real call to the configured provider. Opt-in: set RUN_LIVE_TESTS=1 (uses API quota)."""
 
+import copy
 import io
 import os
 
@@ -17,7 +18,7 @@ def test_reads_total_from_an_image(tmp_path):
     buf = io.BytesIO()
     img.save(buf, format="PNG")
 
-    provider = get_provider()
+    provider = copy.copy(get_provider())  # do not change the shared instance
     provider.cache_dir = None  # always a real call
     schema = {"type": "object", "properties": {"total": {"type": "string"}}, "required": ["total"]}
     result = provider.generate_json("Return the total amount printed on this image.", [buf.getvalue()], schema)
