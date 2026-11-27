@@ -33,9 +33,9 @@ def client(tmp_path, monkeypatch):
     return TestClient(main.app)
 
 
-def _png() -> bytes:
+def _png(color: str = "white") -> bytes:
     buf = io.BytesIO()
-    Image.new("RGB", (60, 40), "white").save(buf, format="PNG")
+    Image.new("RGB", (60, 40), color).save(buf, format="PNG")
     return buf.getvalue()
 
 
@@ -77,7 +77,7 @@ def test_list_and_filter(client, monkeypatch):
     monkeypatch.setattr(main, "run_agent", lambda pages: {
         "invoice": GOOD, "issues": [Issue("totals", ("total",), "does not add up")],
         "attempts": 3, "status": Status.NEEDS_REVIEW})
-    _upload(client)
+    _upload(client, _png("gray"))
     everything = client.get("/invoices").json()
     assert [i["status"] for i in everything] == ["needs_review", "approved"]  # newest first
     assert everything[0]["issues"] == 1 and everything[0]["supplier"] == "ACME"
@@ -113,7 +113,7 @@ def test_correction_is_validated_and_needs_approval(client):
 
 
 def test_delete_removes_invoice_and_file(client):
-    keep, gone = _upload(client).json(), _upload(client).json()
+    keep, gone = _upload(client).json(), _upload(client, _png("gray")).json()
     file = Path(gone["file_path"])
     assert file.exists()
     assert client.delete(f"/invoices/{gone['id']}").status_code == 204
@@ -134,7 +134,7 @@ def test_export_only_approved_invoices(client, monkeypatch):
     _upload(client)
     monkeypatch.setattr(main, "run_agent", lambda pages: {
         "invoice": GOOD, "issues": [], "attempts": 3, "status": Status.NEEDS_REVIEW})
-    _upload(client)
+    _upload(client, _png("gray"))
 
     rows = list(csv.reader(io.StringIO(client.get("/export", params={"format": "csv"}).text)))
     assert len(rows) == 2  # header + the approved invoice
@@ -160,3 +160,27 @@ def test_built_frontend_is_served_next_to_the_api(client):
 def test_cors_allows_vite_dev_server(client):
     r = client.options("/invoices", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"})
     assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_same_file_twice_is_refused_unless_allowed(client):
+    first = _upload(client).json()
+    r = _upload(client, name="again.png")
+    assert r.status_code == 409
+    assert r.json()["detail"]["duplicate_of"]["id"] == first["id"]
+    assert len(client.get("/invoices").json()) == 1
+    r = client.post("/invoices", params={"allow_duplicate": "true"}, files={"file": ("again.png", _png(), "image/png")})
+    assert r.status_code == 201 and r.json()["id"] != first["id"]
+
+
+def test_old_database_gets_hashes_for_stored_files(client, tmp_path):
+    import sqlite3
+
+    stored = tmp_path / "old.png"
+    stored.write_bytes(_png())
+    con = sqlite3.connect(settings.db_path)
+    con.execute(main.db.SCHEMA.replace("    sha256 TEXT,                    -- of the file bytes, to spot the same file uploaded twice\n", ""))
+    con.execute("INSERT INTO invoices (filename, file_path, status, reviewed, issues, attempts, created_at, updated_at)"
+                " VALUES ('old.png', ?, 'approved', 0, '[]', 1, 'x', 'x')", (str(stored),))
+    con.commit()
+    con.close()
+    assert _upload(client).status_code == 409

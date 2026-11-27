@@ -4,11 +4,15 @@
 export const API_URL: string = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')
 
 /** Fetch JSON; throws with the server's message on an error status. */
+type RequestError = Error & { detail?: { message: string; duplicate_of?: InvoiceSummary } }
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, init)
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new Error(errorText(body?.detail) ?? `${res.status} ${res.statusText}`)
+    const err: RequestError = new Error(errorText(body?.detail) ?? `${res.status} ${res.statusText}`)
+    err.detail = body?.detail
+    throw err
   }
   return res.json() as Promise<T>
 }
@@ -16,6 +20,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 /** FastAPI sends a string, or a list of {loc, msg} for invalid input. */
 function errorText(detail: unknown): string | null {
   if (typeof detail === 'string') return detail
+  if (typeof (detail as { message?: unknown })?.message === 'string') return (detail as { message: string }).message
   if (Array.isArray(detail)) {
     return detail.map((d: { loc?: unknown[]; msg?: string }) => `${(d.loc ?? []).slice(1).join('.')}: ${d.msg}`).join('; ')
   }
@@ -104,9 +109,28 @@ export const approveInvoice =(id: number) => request<InvoiceRecord>(`/invoices/$
 
 export const listInvoices = () => request<InvoiceSummary[]>('/invoices')
 
-/** Upload one file; the server reads it with the agent before answering (several seconds). */
-export function uploadInvoice(file: File) {
+/** The server already has a file with the same bytes (409); `earlier` is that invoice. */
+export class DuplicateError extends Error {
+  earlier: InvoiceSummary
+  constructor(message: string, earlier: InvoiceSummary) {
+    super(message)
+    this.earlier = earlier
+  }
+}
+
+/** Upload one file; the server reads it with the agent before answering (several seconds).
+ * Throws DuplicateError for a file uploaded before, unless allowDuplicate is set. */
+export async function uploadInvoice(file: File, allowDuplicate = false) {
   const form = new FormData()
   form.append('file', file)
-  return request<{ id: number; status: Status }>('/invoices', { method: 'POST', body: form })
+  try {
+    return await request<{ id: number; status: Status }>(`/invoices${allowDuplicate ? '?allow_duplicate=true' : ''}`, {
+      method: 'POST',
+      body: form,
+    })
+  } catch (e) {
+    const detail = (e as RequestError).detail
+    if (detail?.duplicate_of) throw new DuplicateError(detail.message, detail.duplicate_of)
+    throw e
+  }
 }

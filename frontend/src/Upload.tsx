@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { uploadInvoice } from './api'
+import { DuplicateError, uploadInvoice } from './api'
 
 /** Pick one or more invoices and upload them one at a time (keeps within the model's rate limit). */
 export default function Upload({ onUploaded }: { onUploaded: () => void }) {
@@ -12,7 +12,17 @@ export default function Upload({ onUploaded }: { onUploaded: () => void }) {
     for (const [i, file] of files.entries()) {
       setProgress(`Reading ${i + 1} of ${files.length}: ${file.name}…`)
       try {
-        await uploadInvoice(file)
+        try {
+          await uploadInvoice(file)
+        } catch (e) {
+          if (!(e instanceof DuplicateError)) throw e
+          const when = new Date(e.earlier.created_at).toLocaleString()
+          if (!window.confirm(`${file.name} is the same file as ${e.earlier.filename}, uploaded ${when}. Upload it again anyway?`)) {
+            setErrors((prev) => [...prev, `${file.name}: skipped, already uploaded as ${e.earlier.filename}`])
+            continue
+          }
+          await uploadInvoice(file, true)
+        }
       } catch (e) {
         setErrors((prev) => [...prev, `${file.name}: ${(e as Error).message}`])
       }

@@ -66,11 +66,20 @@ def metrics() -> dict:
 
 
 @app.post("/invoices", status_code=201)
-def upload(file: UploadFile) -> dict:
-    """Read the invoice with the agent and store the result (takes a few seconds per page)."""
+def upload(file: UploadFile, allow_duplicate: bool = False) -> dict:
+    """Read the invoice with the agent and store the result (takes a few seconds per page).
+
+    The same file uploaded again is refused with 409 (naming the earlier invoice) unless allow_duplicate is set.
+    """
     data = file.file.read(settings.max_upload_mb * 2**20 + 1)
     if len(data) > settings.max_upload_mb * 2**20:
         raise HTTPException(413, f"file is larger than {settings.max_upload_mb} MB")
+    sha256 = db.file_hash(data)
+    if not allow_duplicate and (earlier := db.find_by_hash(sha256)):
+        raise HTTPException(409, {
+            "message": f"the same file was already uploaded as {earlier['filename']} (invoice {earlier['id']})",
+            "duplicate_of": _summary(earlier),
+        })
     try:
         pages = load_pages(data)
     except ValueError as e:
@@ -88,7 +97,7 @@ def upload(file: UploadFile) -> dict:
     path.write_bytes(data)
 
     invoice = out["invoice"].model_dump(mode="json") if out["invoice"] else None
-    new_id = db.insert(name, str(path), out["status"].value, invoice, [asdict(i) for i in out["issues"]], out["attempts"])
+    new_id = db.insert(name, str(path), sha256, out["status"].value, invoice, [asdict(i) for i in out["issues"]], out["attempts"])
     return db.get(new_id)
 
 
