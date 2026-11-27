@@ -116,3 +116,126 @@ th {
   background: #fef3c7;
   color: #92400e;
 }
+
+/* secondary and link-style buttons */
+button.secondary {
+  background: #fff;
+  color: #1d4ed8;
+}
+
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-align: left;
+}
+
+/* review screen: pages left, fields right; stacked on narrow screens */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .review {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pages {
+  max-height: 85vh;
+  overflow: auto;
+}
+
+.pages img {
+  width: 100%;
+  display: block;
+  margin-bottom: 0.75rem;
+  border: 1px solid #e5e7eb;
+}
+
+.fields .grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 1rem;
+}
+
+.fields .grid .wide {
+  grid-column: 1 / -1;
+}
+
+.fields label {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.fields input,
+.fields textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid #c4c9d2;
+  border-radius: 4px;
+}
+
+.fields input.num {
+  text-align: right;
+}
+
+.fields td {
+  padding: 0.2rem;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.5rem;
+}
+
+/* failed checks: a red border plus the "(check)" label text, so colour is not the only cue */
+.fields .flagged,
+table.flagged {
+  border: 2px solid #b91c1c;
+  background: #fef2f2;
+}
+
+.flag-text {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.issues {
+  border-left: 4px solid #b91c1c;
+  background: #fef2f2;
+  padding: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.issues h3 {
+  margin-top: 0;
+}
+
+.ok {
+  color: #166534;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

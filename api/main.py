@@ -8,6 +8,8 @@ import io
 import re
 import uuid
 from dataclasses import asdict
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, UploadFile
@@ -86,9 +88,24 @@ def list_invoices(status: Literal["approved", "needs_review"] | None = None) -> 
     return [_summary(r) for r in db.all_invoices(status)]
 
 
+@lru_cache(maxsize=16)  # rendering a PDF takes a moment; keep recently viewed files
+def _pages(file_path: str) -> tuple[bytes, ...]:
+    return tuple(load_pages(Path(file_path)))
+
+
 @app.get("/invoices/{invoice_id}")
 def get_invoice(invoice_id: int) -> dict:
-    return _found(invoice_id)
+    record = _found(invoice_id)
+    return {**record, "pages": len(_pages(record["file_path"]))}
+
+
+@app.get("/invoices/{invoice_id}/pages/{page}")
+def get_page(invoice_id: int, page: int) -> Response:
+    """Page `page` (0-based) of the uploaded file as a JPEG, for the review screen."""
+    pages = _pages(_found(invoice_id)["file_path"])
+    if not 0 <= page < len(pages):
+        raise HTTPException(404, f"invoice {invoice_id} has {len(pages)} page(s)")
+    return Response(pages[page], media_type="image/jpeg")
 
 
 @app.put("/invoices/{invoice_id}")

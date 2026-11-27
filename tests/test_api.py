@@ -83,6 +83,16 @@ def test_list_and_filter(client, monkeypatch):
     assert len(client.get("/invoices", params={"status": "needs_review"}).json()) == 1
 
 
+def test_pages_are_served_as_jpeg(client):
+    inv_id = _upload(client).json()["id"]
+    assert client.get(f"/invoices/{inv_id}").json()["pages"] == 1
+    r = client.get(f"/invoices/{inv_id}/pages/0")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert r.content.startswith(b"\xff\xd8")
+    assert client.get(f"/invoices/{inv_id}/pages/1").status_code == 404
+    assert client.get("/invoices/99/pages/0").status_code == 404
+
+
 def test_get_missing_invoice_is_404(client):
     assert client.get("/invoices/99").status_code == 404
     assert client.post("/invoices/99/approve").status_code == 404

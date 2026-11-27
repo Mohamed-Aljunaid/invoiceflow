@@ -7,9 +7,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, init)
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new Error(body?.detail ? String(body.detail) : `${res.status} ${res.statusText}`)
+    throw new Error(errorText(body?.detail) ?? `${res.status} ${res.statusText}`)
   }
   return res.json() as Promise<T>
+}
+
+/** FastAPI sends a string, or a list of {loc, msg} for invalid input. */
+function errorText(detail: unknown): string | null {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    return detail.map((d: { loc?: unknown[]; msg?: string }) => `${(d.loc ?? []).slice(1).join('.')}: ${d.msg}`).join('; ')
+  }
+  return null
 }
 
 export type Health = { status: string; provider: string }
@@ -29,7 +38,59 @@ export type InvoiceSummary = {
   created_at: string
 }
 
+export type Party = { name: string | null; address: string | null }
+
+export type LineItem = {
+  description: string
+  quantity: string | null
+  unit_price: string | null
+  line_total: string | null
+}
+
+/** The extracted invoice (schema/invoice.py). Amounts are exact decimal strings, dates YYYY-MM-DD. */
+export type Invoice = {
+  supplier: Party
+  buyer: Party
+  invoice_number: string | null
+  invoice_date: string | null
+  due_date: string | null
+  currency: string | null
+  line_items: LineItem[]
+  subtotal: string | null
+  discount: string | null
+  tax: string | null
+  total: string | null
+}
+
+/** A failed check; `fields` name what to highlight, e.g. "total" or "line_items.2.line_total". */
+export type Issue = { check: string; fields: string[]; message: string }
+
+export type InvoiceRecord = {
+  id: number
+  filename: string
+  status: Status
+  reviewed: boolean
+  invoice: Invoice | null
+  issues: Issue[]
+  attempts: number
+  pages: number
+}
+
 export const getHealth = () => request<Health>('/health')
+
+export const getInvoice = (id: number) => request<InvoiceRecord>(`/invoices/${id}`)
+
+export const pageUrl = (id: number, page: number) => `${API_URL}/invoices/${id}/pages/${page}`
+
+/** Save corrections; the server checks them again and the invoice then needs approval. */
+export const saveInvoice = (id: number, invoice: Invoice) =>
+  request<InvoiceRecord>(`/invoices/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(invoice),
+  })
+
+export const approveInvoice = (id: number) => request<InvoiceRecord>(`/invoices/${id}/approve`, { method: 'POST' })
 
 export const listInvoices = () => request<InvoiceSummary[]>('/invoices')
 

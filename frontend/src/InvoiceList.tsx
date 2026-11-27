@@ -2,8 +2,8 @@ import type { InvoiceSummary } from './api'
 
 const STATUS_TEXT = { approved: 'Approved', needs_review: 'Needs review' } as const
 
-/** Table of processed invoices, newest first. */
-export default function InvoiceList({ invoices }: { invoices: InvoiceSummary[] }) {
+/** Table of processed invoices, newest first. The file name opens the review screen. */
+export default function InvoiceList({ invoices, onOpen }: { invoices: InvoiceSummary[]; onOpen: (id: number) => void }) {
   if (invoices.length === 0) {
     return <p>No invoices yet. Upload one above.</p>
   }
@@ -31,7 +31,11 @@ export default function InvoiceList({ invoices }: { invoices: InvoiceSummary[] }
       <tbody>
         {invoices.map((inv) => (
           <tr key={inv.id}>
-            <td>{inv.filename}</td>
+            <td>
+              <button type="button" className="link" onClick={() => onOpen(inv.id)}>
+                {inv.filename}
+              </button>
+            </td>
             <td>{inv.supplier ?? '–'}</td>
             <td>{inv.invoice_number ?? '–'}</td>
             <td className="num">{inv.total ? `${inv.total} ${inv.currency ?? ''}` : '–'}</td>
