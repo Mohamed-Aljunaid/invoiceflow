@@ -5,10 +5,16 @@ import InvoiceList from './InvoiceList'
 import Review from './Review'
 import Upload from './Upload'
 
+/** The open invoice comes from the address (#/invoices/5), so links and the back button work. */
+function idFromHash(): number | null {
+  const m = window.location.hash.match(/^#\/invoices\/(\d+)$/)
+  return m ? Number(m[1]) : null
+}
+
 export default function App() {
   const [invoices, setInvoices] = useState<InvoiceSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<number | null>(idFromHash)
 
   const refresh = useCallback(() => {
     listInvoices()
@@ -21,6 +27,20 @@ export default function App() {
 
   useEffect(refresh, [refresh])
 
+  useEffect(() => {
+    const onHash = () => {
+      const id = idFromHash()
+      setOpenId(id)
+      if (id === null) refresh() // back on the list: show changes made during review
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [refresh])
+
+  const open = (id: number | null) => {
+    window.location.hash = id === null ? '' : `#/invoices/${id}`
+  }
+
   return (
     <main>
       <h1>InvoiceFlow</h1>
@@ -30,13 +50,7 @@ export default function App() {
         </p>
       )}
       {openId !== null ? (
-        <Review
-          id={openId}
-          onBack={() => {
-            setOpenId(null)
-            refresh()
-          }}
-        />
+        <Review id={openId} onBack={() => open(null)} />
       ) : (
         <>
           <Upload onUploaded={refresh} />
@@ -47,7 +61,7 @@ export default function App() {
             ) : (
               <>
                 <Export approved={invoices.filter((i) => i.status === 'approved').length} />
-                <InvoiceList invoices={invoices} onOpen={setOpenId} />
+                <InvoiceList invoices={invoices} onOpen={open} />
               </>
             )}
           </section>

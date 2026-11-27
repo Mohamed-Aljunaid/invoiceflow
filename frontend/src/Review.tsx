@@ -148,7 +148,7 @@ export default function Review({ id, onBack }: { id: number; onBack: () => void 
               const value = getPath(form, f.key) ?? ''
               const onChange = (v: string) => setForm((cur) => setPath(cur, f.key, v))
               return (
-                <div key={f.key} className={f.type === 'textarea' ? 'wide' : undefined}>
+                <div key={f.key} className={f.key.startsWith('supplier.') || f.key.startsWith('buyer.') ? 'wide' : undefined}>
                   <label htmlFor={f.key}>
                     {f.label}
                     {isFlagged(f.key) && <span className="flag-text"> (check)</span>}

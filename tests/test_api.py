@@ -137,6 +137,14 @@ def test_export_only_approved_invoices(client, monkeypatch):
     assert Decimal(str(wb["Invoices"].cell(2, rows[0].index("total") + 1).value)) == Decimal("11.9")
 
 
+@pytest.mark.skipif(not main.FRONTEND_DIST.is_dir(), reason="frontend not built (npm run build)")
+def test_built_frontend_is_served_next_to_the_api(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "<title>InvoiceFlow</title>" in page.text
+    assert client.get("/health").json()["status"] == "ok"  # API routes win over static files
+    assert client.get("/invoices").json() == []
+
+
 def test_cors_allows_vite_dev_server(client):
     r = client.options("/invoices", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"})
     assert r.headers["access-control-allow-origin"] == "http://localhost:5173"

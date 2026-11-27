@@ -26,6 +26,7 @@ export default function Upload({ onUploaded }: { onUploaded: () => void }) {
     <section className="card" aria-labelledby="upload-heading">
       <h2 id="upload-heading">Upload invoices</h2>
       <form
+        className="inline"
         onSubmit={(e) => {
           e.preventDefault()
           const form = e.currentTarget

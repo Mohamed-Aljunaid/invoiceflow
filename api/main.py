@@ -1,6 +1,7 @@
 """FastAPI app: upload invoices, review and correct them, export the approved ones.
 
 Run: uv run uvicorn api.main:app --reload
+After `npm run build` in frontend/, the same command also serves the app at http://localhost:8000.
 """
 
 import csv
@@ -15,6 +16,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook
 
 from agent import run_agent
@@ -163,3 +165,10 @@ def export(format: Literal["xlsx", "csv"] = Query("xlsx")) -> Response:
     wb.save(buf)
     return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": 'attachment; filename="invoices.xlsx"'})
+
+
+# The built frontend (cd frontend; npm run build), so one command serves the whole app.
+# Mounted last: every API route above takes precedence over the static files.
+FRONTEND_DIST = Path(__file__).parent.parent / "frontend" / "dist"
+if FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")

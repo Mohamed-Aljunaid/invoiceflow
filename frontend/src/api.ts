@@ -1,6 +1,7 @@
 // Client for the InvoiceFlow API (FastAPI, see api/main.py).
 
-export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+// Dev server (npm run dev): the API runs separately on port 8000. Built app: served by the API itself.
+export const API_URL: string = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')
 
 /** Fetch JSON; throws with the server's message on an error status. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
