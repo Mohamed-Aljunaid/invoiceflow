@@ -10,7 +10,8 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 - [x] Phase 2 – Schema and data: invoice schema ([schema/schema.md](schema/schema.md)), converters for FATURA and SROIE, a generated set with line items, evaluation subsets.
 - [x] Phase 3 – Baseline extraction: ingestion (PDF/image to resized pages), Gemini provider with cache, throttle and retry, structured-output extraction, normalisation, CLI.
 - [x] Phase 4 – Evaluation (baseline): strict field-level scoring, line-item scoring, reports and error analysis.
-- [ ] Phase 5 – Validation and self-correction agent
+- [x] Phase 5 – Validation and self-correction agent: rule checks, LangGraph extract → validate → retry, approved / needs-review status.
+- [ ] Phase 6 – API and frontend
 
 ## Test data
 
@@ -41,6 +42,23 @@ What the errors are ([full analysis](eval/reports/baseline_analysis.md), [every 
 - The generated own set is too easy to measure quality: it shows that line items, multi-page PDFs and number formats work, not how well real invoices are read.
 
 Reproduce: `uv run python -m eval.run all --report baseline` (answers are cached, so a rerun is free).
+
+### With validation and self-correction
+
+The agent checks each extraction in Python (line math, sums, subtotal − discount + tax = total, dates, required fields), retries up to 2 times with the problems as feedback, and sends the invoice to human review if checks still fail. Evaluated on SROIE and the own set only: FATURA's printed totals and dates are inconsistent, so it would fail the checks whatever the model reads ([full report](eval/reports/agent.md)).
+
+| Set | Baseline F1 | Agent F1 | Sent to review | Requests (baseline → agent) | Approved but wrong | Wrong files sent to review |
+|---|---|---|---|---|---|---|
+| SROIE | 0.905 | 0.900 | 4 of 50 (8%) | 50 → 59 | 15 of 46 | 3 of 18 |
+| Own set | 1.000 | 1.000 | 0 of 20 | 20 → 20 | 0 | – |
+
+What this shows:
+
+- Retries did not change any scored value. The 0.005 drop is one full stop: on a receipt that went to review anyway, the kept attempt dropped the final "." of the address. The model mostly repeats its answer when given feedback (temperature 0).
+- The checks catch number problems, not text problems. 15 approved receipts still have a wrong name or address, because a wrong address breaks no arithmetic. Review catches 3 of the 18 receipts with errors.
+- Review is cheap: 8% of receipts, for 18% more requests. Each one has a concrete reason, such as a misread quantity (15 instead of 11 sold).
+
+Reproduce: `uv run python -m eval.run all --agent --report agent`.
 
 ## Run locally
 
