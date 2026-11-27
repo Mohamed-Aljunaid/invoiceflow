@@ -2,7 +2,22 @@
 
 Turns invoices (PDFs and photos) into structured, validated data, with a human review screen and Excel export. Evaluated with strict field-level scoring on FATURA, SROIE and a generated set with line items.
 
-> Work in progress. See `PLAN.md` for the build plan.
+![Invoice list with status, failed checks and export](docs/screenshots/list.png)
+
+![Review screen: the receipt next to the extracted fields, failed checks highlighted](docs/screenshots/review.png)
+
+*A real receipt sent to review: the model read the "issued" column (15) instead of "sold" (11). The arithmetic check caught it; a person corrects the quantity and approves.*
+
+## How it works
+
+1. **Ingest** (`ingest/`): PDF pages and photos become resized JPEG pages.
+2. **Extract** (`extract/`, `llm/`): Gemini reads the pages and fills a JSON schema generated from the Pydantic model in `schema/`; the prompt includes the field definitions in [schema/schema.md](schema/schema.md). Answers are normalised in Python (dates, amounts, currencies).
+3. **Validate** (`validate/`): all arithmetic is checked in Python, never trusted from the model: quantity × price, line sums, subtotal − discount + tax = total, dates, required fields.
+4. **Agent** (`agent/`): a LangGraph loop retries with the failed checks as feedback (up to 2 times), then approves the invoice or sends it to human review.
+5. **App** (`api/`, `frontend/`): FastAPI with SQLite and a React review screen; approved invoices export to Excel or CSV.
+6. **Monitoring**: a local log of every document (latency, tokens, retries, failed checks) and optional LangSmith traces.
+
+The LLM provider is swappable (`LLM_PROVIDER`; Gemini implemented, Claude and OpenAI stubs). Responses are cached, throttled and retried, so the Gemini free tier is enough.
 
 ## Status
 
@@ -13,7 +28,7 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 - [x] Phase 5 – Validation and self-correction agent: rule checks, LangGraph extract → validate → retry, approved / needs-review status.
 - [x] Phase 6 – API and frontend: FastAPI + SQLite, React app with upload, invoice list, review screen and Excel/CSV export, checked end to end in the browser.
 - [x] Phase 7 – Tracing and monitoring: a local log of every processed document (latency, tokens, retries, failed checks, status) with a summary, and optional LangSmith tracing.
-- [ ] Phase 8 – Packaging and deployment (optional)
+- [x] Phase 8 – Packaging: one command serves the app and API, screenshots, this README. Not done: demo video, container, public hosting (see Deployment).
 
 ## Test data
 
@@ -72,12 +87,14 @@ copy .env.example .env  # then fill in GEMINI_API_KEY
 uv run pytest           # run the tests
 ```
 
-Run the app (needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env`):
+Run the app (needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env`, and [Node.js](https://nodejs.org) for the frontend):
 
 ```powershell
-uv run uvicorn api.main:app          # API on http://localhost:8000 (docs at /docs)
-cd frontend; npm install; npm run dev   # app on http://localhost:5173
+cd frontend; npm install; npm run build; cd ..   # once, and after frontend changes
+uv run uvicorn api.main:app                     # app and API on http://localhost:8000 (API docs at /docs)
 ```
+
+For frontend development with live reload, run `npm run dev` in `frontend/` instead and open http://localhost:5173 (the API keeps running on port 8000).
 
 Upload invoices, open one to compare the page with the extracted fields, correct what is wrong (failed checks are highlighted), approve, and export the approved invoices to Excel or CSV. Invoices and uploads are stored in `data/` (`invoices.db`, `uploads/`).
 
@@ -98,6 +115,10 @@ uv run python -m extract path\to\invoice.pdf   # prints the invoice as JSON
 ```
 
 Answers are cached in `data/cache/llm/`, so the same file and prompt are never sent twice.
+
+### Deployment
+
+The app is built to run locally. It is not hosted, on purpose: it has no login, so anyone with the address could upload files, see every invoice and use the Gemini quota of the key in `.env`. Hosting it (for example on Hugging Face Spaces) would first need authentication and a per-user upload limit. No container image is provided yet.
 
 Build the test data (everything goes to `data/`, which is not in Git):
 
