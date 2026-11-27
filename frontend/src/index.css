@@ -157,15 +157,23 @@ button.link {
   align-items: start;
 }
 
+/* the pages stay in view while the form scrolls, so values can be compared side by side */
+.pages {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+
 @media (max-width: 900px) {
   .review {
     grid-template-columns: 1fr;
   }
-}
 
-.pages {
-  max-height: 85vh;
-  overflow: auto;
+  .pages {
+    position: static; /* stacked layout: a sticky panel would cover the form */
+    max-height: 70vh;
+  }
 }
 
 .pages img {
