@@ -1,9 +1,18 @@
 import type { InvoiceSummary } from './api'
+import { confirmDelete } from './confirmDelete'
 
 const STATUS_TEXT = { approved: 'Approved', needs_review: 'Needs review' } as const
 
 /** Table of processed invoices, newest first. The file name opens the review screen. */
-export default function InvoiceList({ invoices, onOpen }: { invoices: InvoiceSummary[]; onOpen: (id: number) => void }) {
+export default function InvoiceList({
+  invoices,
+  onOpen,
+  onDeleted,
+}: {
+  invoices: InvoiceSummary[]
+  onOpen: (id: number) => void
+  onDeleted: () => void
+}) {
   if (invoices.length === 0) {
     return <p>No invoices yet. Upload one above.</p>
   }
@@ -26,6 +35,9 @@ export default function InvoiceList({ invoices, onOpen }: { invoices: InvoiceSum
             Failed checks
           </th>
           <th scope="col">Uploaded</th>
+          <th scope="col">
+            <span className="visually-hidden">Delete</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -47,6 +59,16 @@ export default function InvoiceList({ invoices, onOpen }: { invoices: InvoiceSum
             </td>
             <td className="num">{inv.issues}</td>
             <td>{new Date(inv.created_at).toLocaleString()}</td>
+            <td>
+              <button
+                type="button"
+                className="danger"
+                aria-label={`Delete ${inv.filename}`}
+                onClick={() => void confirmDelete(inv, onDeleted)}
+              >
+                Delete
+              </button>
+            </td>
           </tr>
         ))}
       </tbody>

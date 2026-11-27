@@ -61,7 +61,7 @@ export default function App() {
             ) : (
               <>
                 <Export approved={invoices.filter((i) => i.status === 'approved').length} />
-                <InvoiceList invoices={invoices} onOpen={open} />
+                <InvoiceList invoices={invoices} onOpen={open} onDeleted={refresh} />
               </>
             )}
           </section>
