@@ -1,112 +1,119 @@
-"""SQLite storage for processed invoices (one table, stdlib sqlite3, a connection per call)."""
+"""Storage for processed invoices: one table, SQLAlchemy on SQLite.
+
+The table is created and upgraded by the Alembic migrations in migrations/, which run
+automatically the first time a database file is used. After changing InvoiceRow, add a
+migration: uv run alembic revision --autogenerate -m "what changed"
+"""
 
 import hashlib
-import json
-import sqlite3
-from contextlib import closing
 from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import JSON, Engine, create_engine, delete as sql_delete, select, update as sql_update
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from sqlalchemy.pool import NullPool
 
 from config import settings
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS invoices (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    filename TEXT NOT NULL,         -- the uploaded name, for display only
-    file_path TEXT NOT NULL,        -- where the file is stored
-    sha256 TEXT,                    -- of the file bytes, to spot the same file uploaded twice
-    status TEXT NOT NULL,           -- approved | needs_review
-    reviewed INTEGER NOT NULL,      -- 1 once a human approved it
-    invoice TEXT,                   -- Invoice JSON, null if nothing could be read
-    issues TEXT NOT NULL,           -- JSON list of failed checks
-    attempts INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-)"""
+ROOT = Path(__file__).parent.parent
 
 
-def _connect() -> sqlite3.Connection:
-    settings.db_path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(settings.db_path)
-    con.row_factory = sqlite3.Row
-    con.execute(SCHEMA)
-    if "sha256" not in {c["name"] for c in con.execute("PRAGMA table_info(invoices)")}:
-        _add_hashes(con)
-    return con
+class Base(DeclarativeBase):
+    pass
+
+
+class InvoiceRow(Base):
+    """One uploaded file and what was read from it."""
+
+    __tablename__ = "invoices"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    filename: Mapped[str]  # the uploaded name, for display only
+    file_path: Mapped[str]  # where the file is stored
+    sha256: Mapped[str | None]  # of the file bytes, to spot the same file uploaded twice
+    status: Mapped[str]  # approved | needs_review
+    reviewed: Mapped[bool]  # true once a human approved it
+    invoice: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))  # null if nothing could be read
+    issues: Mapped[list] = mapped_column(JSON)  # failed checks
+    attempts: Mapped[int]
+    created_at: Mapped[str]  # ISO timestamps in UTC
+    updated_at: Mapped[str]
+
+
+def alembic_config(url: str) -> Config:
+    """Alembic settings for a database URL (used here and by migrations/env.py via alembic.ini)."""
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    return cfg
+
+
+@cache
+def _engine_for(path: Path) -> Engine:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    url = f"sqlite:///{path}"
+    command.upgrade(alembic_config(url), "head")  # create or upgrade the table
+    return create_engine(url, poolclass=NullPool)  # a connection per call, so Windows never keeps the file locked
+
+
+def _session() -> Session:
+    return Session(_engine_for(settings.db_path.resolve()))
 
 
 def file_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _add_hashes(con: sqlite3.Connection) -> None:
-    """Upgrade a database made before duplicate detection: add the column and hash the stored files."""
-    with con:
-        con.execute("ALTER TABLE invoices ADD COLUMN sha256 TEXT")
-        for r in con.execute("SELECT id, file_path FROM invoices").fetchall():
-            path = Path(r["file_path"])
-            if path.exists():
-                con.execute("UPDATE invoices SET sha256 = ? WHERE id = ?", (file_hash(path.read_bytes()), r["id"]))
-
-
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _row(r: sqlite3.Row) -> dict:
-    d = dict(r)
-    d["invoice"] = json.loads(d["invoice"]) if d["invoice"] else None
-    d["issues"] = json.loads(d["issues"])
-    d["reviewed"] = bool(d["reviewed"])
-    return d
+def _row(r: InvoiceRow) -> dict:
+    return {c.name: getattr(r, c.name) for c in InvoiceRow.__table__.columns}
 
 
 def insert(filename: str, file_path: str, sha256: str, status: str, invoice: dict | None, issues: list,
            attempts: int) -> int:
     """Store a processed invoice; returns its id."""
-    with closing(_connect()) as con, con:
-        cur = con.execute(
-            "INSERT INTO invoices (filename, file_path, sha256, status, reviewed, invoice, issues, attempts,"
-            " created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)",
-            (filename, file_path, sha256, status, json.dumps(invoice) if invoice else None, json.dumps(issues),
-             attempts, _now(), _now()),
-        )
-        return cur.lastrowid
+    with _session() as s, s.begin():
+        row = InvoiceRow(filename=filename, file_path=file_path, sha256=sha256, status=status, reviewed=False,
+                         invoice=invoice, issues=issues, attempts=attempts, created_at=_now(), updated_at=_now())
+        s.add(row)
+        s.flush()  # assigns the id
+        return row.id
 
 
 def all_invoices(status: str | None = None) -> list[dict]:
     """Every invoice, newest first; optionally only one status."""
-    with closing(_connect()) as con:
-        sql, args = "SELECT * FROM invoices", ()
-        if status:
-            sql, args = sql + " WHERE status = ?", (status,)
-        return [_row(r) for r in con.execute(sql + " ORDER BY id DESC", args)]
+    query = select(InvoiceRow).order_by(InvoiceRow.id.desc())
+    if status:
+        query = query.where(InvoiceRow.status == status)
+    with _session() as s:
+        return [_row(r) for r in s.scalars(query)]
 
 
 def get(invoice_id: int) -> dict | None:
-    with closing(_connect()) as con:
-        r = con.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+    with _session() as s:
+        r = s.get(InvoiceRow, invoice_id)
         return _row(r) if r else None
 
 
 def find_by_hash(sha256: str) -> dict | None:
     """The oldest invoice stored from a file with these exact bytes, if any."""
-    with closing(_connect()) as con:
-        r = con.execute("SELECT * FROM invoices WHERE sha256 = ? ORDER BY id LIMIT 1", (sha256,)).fetchone()
+    with _session() as s:
+        r = s.scalars(select(InvoiceRow).where(InvoiceRow.sha256 == sha256).order_by(InvoiceRow.id).limit(1)).first()
         return _row(r) if r else None
 
 
 def delete(invoice_id: int) -> None:
-    with closing(_connect()) as con, con:
-        con.execute("DELETE FROM invoices WHERE id = ?", (invoice_id,))
+    with _session() as s, s.begin():
+        s.execute(sql_delete(InvoiceRow).where(InvoiceRow.id == invoice_id))
 
 
 def update(invoice_id: int, **fields) -> None:
-    """Update the given columns (invoice and issues are stored as JSON)."""
-    for key in ("invoice", "issues"):
-        if key in fields:
-            fields[key] = json.dumps(fields[key])
-    fields["updated_at"] = _now()
-    cols = ", ".join(f"{k} = ?" for k in fields)  # keys come from our code, never from users
-    with closing(_connect()) as con, con:
-        con.execute(f"UPDATE invoices SET {cols} WHERE id = ?", (*fields.values(), invoice_id))
+    """Update the given columns, e.g. update(5, status="approved", reviewed=True)."""
+    with _session() as s, s.begin():
+        s.execute(sql_update(InvoiceRow).where(InvoiceRow.id == invoice_id).values(**fields, updated_at=_now()))

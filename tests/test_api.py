@@ -2,10 +2,12 @@
 
 import csv
 import io
+import sqlite3
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from alembic import command
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 from PIL import Image
@@ -172,15 +174,30 @@ def test_same_file_twice_is_refused_unless_allowed(client):
     assert r.status_code == 201 and r.json()["id"] != first["id"]
 
 
-def test_old_database_gets_hashes_for_stored_files(client, tmp_path):
-    import sqlite3
-
+def test_database_from_before_alembic_is_upgraded(client, tmp_path):
+    """A database made by the old sqlite3 code (no sha256, no alembic_version) keeps its rows and gets hashes."""
     stored = tmp_path / "old.png"
     stored.write_bytes(_png())
     con = sqlite3.connect(settings.db_path)
-    con.execute(main.db.SCHEMA.replace("    sha256 TEXT,                    -- of the file bytes, to spot the same file uploaded twice\n", ""))
-    con.execute("INSERT INTO invoices (filename, file_path, status, reviewed, issues, attempts, created_at, updated_at)"
-                " VALUES ('old.png', ?, 'approved', 0, '[]', 1, 'x', 'x')", (str(stored),))
+    con.execute("CREATE TABLE invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL,"
+                " file_path TEXT NOT NULL, status TEXT NOT NULL, reviewed INTEGER NOT NULL, invoice TEXT,"
+                " issues TEXT NOT NULL, attempts INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+    con.execute("INSERT INTO invoices (filename, file_path, status, reviewed, invoice, issues, attempts, created_at,"
+                " updated_at) VALUES ('old.png', ?, 'approved', 1, ?, '[]', 1, 'x', 'x')",
+                (str(stored), GOOD.model_dump_json()))
+    con.execute("INSERT INTO invoices (filename, file_path, status, reviewed, invoice, issues, attempts, created_at,"
+                " updated_at) VALUES ('empty.png', 'gone.png', 'needs_review', 0, NULL, '[]', 3, 'x', 'x')")
     con.commit()
     con.close()
-    assert _upload(client).status_code == 409
+
+    assert _upload(client).status_code == 409  # the stored file was hashed
+    old, empty = client.get("/invoices/1").json(), main.db.get(2)
+    assert old["reviewed"] is True and old["invoice"]["total"] == "11.90"
+    assert empty["invoice"] is None
+
+
+def test_migrations_match_the_model(tmp_path):
+    """Fails when InvoiceRow changed without a new migration (uv run alembic revision --autogenerate)."""
+    cfg = main.db.alembic_config(f"sqlite:///{tmp_path / 'check.db'}")
+    command.upgrade(cfg, "head")
+    command.check(cfg)

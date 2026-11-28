@@ -14,7 +14,7 @@ Turns invoices (PDFs and photos) into structured, validated data, with a human r
 2. **Extract** (`extract/`, `llm/`): Gemini reads the pages and fills a JSON schema generated from the Pydantic model in `schema/`; the prompt includes the field definitions in [schema/schema.md](schema/schema.md). Answers are normalised in Python (dates, amounts, currencies).
 3. **Validate** (`validate/`): all arithmetic is checked in Python, never trusted from the model: quantity × price, line sums, subtotal − discount + tax = total, dates, required fields.
 4. **Agent** (`agent/`): a LangGraph loop retries with the failed checks as feedback (up to 2 times), then approves the invoice or sends it to human review.
-5. **App** (`api/`, `frontend/`): FastAPI with SQLite and a React review screen; approved invoices export to Excel or CSV.
+5. **App** (`api/`, `frontend/`): FastAPI with SQLite (SQLAlchemy, Alembic migrations that run on start) and a React review screen; approved invoices export to Excel or CSV.
 6. **Monitoring**: a local log of every document (latency, tokens, retries, failed checks) and optional LangSmith traces.
 
 The LLM provider is swappable (`LLM_PROVIDER`; Gemini implemented, Claude and OpenAI stubs). Responses are cached, throttled and retried, so the Gemini free tier is enough.
