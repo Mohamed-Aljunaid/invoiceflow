@@ -29,7 +29,7 @@ The full plan is in `PLAN.md`. Read it before doing anything.
 
 ## Progress
 
-- [x] Phase 1 – Setup: uv project (Python 3.11 from `E:\uv\python`), smoke tests, private repo https://github.com/Mohamed-Aljunaid/invoiceflow
+- [x] Phase 1 – Setup: uv project (Python 3.11 from `E:\uv\python`), smoke tests, repo https://github.com/Mohamed-Aljunaid/invoiceflow (public since 2026-12-17; history scanned for secrets first)
 - [x] Phase 2 – Schema and data: schema in `schema/`, converters and subsets in `eval/`, data in `data/` (see README "Test data"). Settings in `config.py`.
 - [x] Phase 3 – Baseline extraction: `ingest/`, `llm/` (Gemini, model `gemini-3.5-flash-lite`), `extract/` (prompt = rules + schema.md, normalisation), CLI `python -m extract <file>`.
 - [x] Phase 4 – Evaluation: `eval/score.py`, `eval/run.py` (`--report NAME`), baseline in `eval/reports/baseline*.md` (FATURA F1 0.954, SROIE 0.905, own 1.000; harder own set 0.990, all 4 errors "$" read as USD, 2026-12-17). Analysis: most FATURA errors are schema rules the model ignores ($→USD, ship-to as buyer); FATURA images (595 px) cause dropped characters; own set too easy.
