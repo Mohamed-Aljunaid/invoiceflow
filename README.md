@@ -48,15 +48,16 @@ Baseline: `gemini-3.5-flash-lite`, one extraction call per invoice, no validatio
 |---|---|---|---|---|
 | FATURA | 100 | 0.926 | 0.983 | 0.954 |
 | SROIE (4 fields) | 50 | 0.905 | 0.905 | 0.905 |
-| Own set | 20 | 1.000 | 1.000 | 1.000 |
-| Own set, line items (row exact) | 120 rows | 1.000 | 1.000 | 1.000 |
+| Own set, first (easy) version | 20 | 1.000 | 1.000 | 1.000 |
+| Own set, harder version ([report](eval/reports/own_hard.md)) | 20 | 0.980 | 1.000 | 0.990 |
+| Own set, harder version, line items (row exact) | 135 rows | 1.000 | 1.000 | 1.000 |
 
 What the errors are ([full analysis](eval/reports/baseline_analysis.md), [every error](eval/reports/baseline.md)):
 
 - Amounts and dates are almost always right: one wrong total in 170 files.
 - On FATURA, 46 of 65 errors are definition rules the model does not follow (a bare `$` reported as USD, a ship-to party reported as the buyer), and 7 are misread characters on small images.
 - On SROIE, 4 of 19 errors are wrong labels and 6 are a missing full stop; with the labels fixed, F1 is 0.925.
-- All own-set results in this README are for the first, easy version of the set. On 2026-11-27 it was replaced by a harder one (see `eval/own_set.py`), which has not been scored yet.
+- The harder own set (look-alike fields, payment terms without a due date, local date styles, split tax, worse photos) was read almost perfectly, including all 135 line-item rows and every ship-to distractor. The only errors: on all 4 invoices that print "$" without a code, the model answered USD, although the schema says "$" alone is not a currency. This is the same rule it broke on FATURA, so it is a prompt-following problem, not a reading problem.
 
 Reproduce: `uv run python -m eval.run all --report baseline` (answers are cached, so a rerun is free).
 
@@ -67,7 +68,7 @@ The agent checks each extraction in Python (line math, sums, subtotal − discou
 | Set | Baseline F1 | Agent F1 | Sent to review | Requests (baseline → agent) | Approved but wrong | Wrong files sent to review |
 |---|---|---|---|---|---|---|
 | SROIE | 0.905 | 0.900 | 4 of 50 (8%) | 50 → 59 | 15 of 46 | 3 of 18 |
-| Own set | 1.000 | 1.000 | 0 of 20 | 20 → 20 | 0 | – |
+| Own set, harder version ([report](eval/reports/agent_own_hard.md)) | 0.990 | 0.990 | 0 of 20 | 20 → 20 | 4 | 0 of 4 |
 
 What this shows:
 
